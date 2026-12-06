@@ -231,7 +231,7 @@ var G = (function () {
   var CAR = { 'Enfermería': '#00876C', 'Kinesiología': '#B08A00', 'Terapia Ocupacional': '#3E7CB1', 'Tecnología Médica': '#B5543C' };
   var EXTRA = ['#7a5c99', '#5d6b6e', '#9a6b4f'];
   var JC = { J1: '#0B4A3F', J2: '#6B8E23', J3: '#8C8C8C', J4: '#3d6f8f', J5: '#a07a2c' };
-  function colCar(c, i) { return CAR[c] || EXTRA[(i || 0) % EXTRA.length]; }
+  function colCar(c, i) { return c === 'Otros' ? '#9aa7aa' : (CAR[c] || EXTRA[(i || 0) % EXTRA.length]); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function svg(w, h, body) { return '<svg viewBox="0 0 ' + w + ' ' + h + '" xmlns="http://www.w3.org/2000/svg" font-family="Inter,system-ui,sans-serif" style="width:100%;height:auto;display:block">' + body + '</svg>'; }
   function t(x, y, s, o) {
@@ -327,9 +327,9 @@ var G = (function () {
   // 4. % asistencia por carrera y jornada con IC 95% (Wilson)
   function wilson(k, n) { if (!n) return [0, 0, 0]; var z = 1.96, p = k / n, den = 1 + z * z / n, c = (p + z * z / (2 * n)) / den, hw = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den; return [p, Math.max(0, c - hw), Math.min(1, c + hw)]; }
   function barrasIC(rows, jornadas) {
-    var W = 360, H = 250, x0 = 40, y0 = 12, w = W - x0 - 8, h = H - y0 - 70, out = '';
     var keys = Object.keys(jornadas).filter(function (j) { return rows.some(function (r) { return r.j === j; }); });
-    var cars = []; rows.forEach(function (r) { if (cars.indexOf(r.car) < 0) cars.push(r.car); }); cars.sort();
+    var cars = []; rows.forEach(function (r) { if (cars.indexOf(r.car) < 0) cars.push(r.car); }); cars.sort(function (a, b) { return (a === 'Otros') - (b === 'Otros') || (a < b ? -1 : 1); });
+    var filasLey = Math.ceil(cars.length / 2), W = 360, x0 = 40, y0 = 12, h = 168, H = y0 + h + 26 + filasLey * 16 + 4, w = W - x0 - 8, out = '';
     if (!keys.length) return vacio(W, H);
     function Y(p) { return y0 + h - p * h; }
     [0, .2, .4, .6, .8, 1].forEach(function (p) { out += '<line x1="' + x0 + '" x2="' + (x0 + w) + '" y1="' + Y(p) + '" y2="' + Y(p) + '" stroke="' + GRID + '"/>' + t(x0 - 6, Y(p), pct(p), { a: 'end', b: 'middle', fs: 9.5, c: MUT }); });
@@ -344,7 +344,7 @@ var G = (function () {
       });
       out += t(x0 + g * gw + gw / 2, y0 + h + 15, jornadas[j].n, { a: 'middle', fs: 10, c: INK });
     });
-    cars.forEach(function (c, i) { var col = i % 2, fila = Math.floor(i / 2); out += '<rect x="' + (x0 + col * 150) + '" y="' + (H - 38 + fila * 16) + '" width="10" height="10" rx="2" fill="' + colCar(c, i) + '"/>' + t(x0 + col * 150 + 14, H - 29 + fila * 16, c, { fs: 9.5 }); });
+    cars.forEach(function (c, i) { var col = i % 2, fila = Math.floor(i / 2), yy = y0 + h + 26 + fila * 16; out += '<rect x="' + (x0 + col * 150) + '" y="' + yy + '" width="10" height="10" rx="2" fill="' + colCar(c, i) + '"/>' + t(x0 + col * 150 + 14, yy + 9, c, { fs: 9.5 }); });
     return svg(W, H, out);
   }
 
@@ -677,6 +677,8 @@ var G = (function () {
     var kpiDoc=[];docs.forEach(function(d){d.bloques.forEach(function(b){if(b.tipo==='tabla')b.tabla.forEach(function(f){var v=f.slice(1).join(' '),m=v.match(/^\s*(\d[\d.,]*)\s+(.*)$/);if(m)kpiDoc.push([m[1],m[2]])})})});
     out.push({k:'portada',nom:'Portada',src:portada?'Documento + app':'App',pts:100,ord:0,portada:portada,fotos:fotos});
     out.push({k:'kpis',nom:'Cifras clave (app'+(kpiDoc.length?' + documento':'')+')',src:kpiDoc.length?'Mezcla':'App',pts:95,ord:1,kpiDoc:kpiDoc,c:c});
+    out.push({k:'tablero1',nom:'Tablero de asistencia (estilo Power BI: 4 gráficos + indicadores)',src:'App',pts:97,ord:1.5,c:c,J:J});
+    out.push({k:'tablero2',nom:'Tablero de operación y control (estilo Power BI: 4 gráficos + indicadores)',src:'App',pts:96,ord:1.6,c:c,J:J});
     out.push({k:'carrera',nom:'Asistencia por carrera',src:'App',pts:85,ord:2,c:c});
     out.push({k:'sankey',nom:'Flujo de asistencia (Sankey)',src:'App',pts:75,ord:3,c:c});
     var o=10;docs.forEach(function(d,di){d.bloques.forEach(function(b){if(b.tipo!=='tabla'&&b.tipo!=='lista')return;
@@ -721,6 +723,27 @@ var G = (function () {
     sl.addShape('rect',{x:0,y:y,w:13.33,h:h,fill:{color:V},line:{color:V}});
     if(f.length>=2){var w=(13.33-(f.length-1)*.04)/f.length;return Promise.all(f.map(function(d){return recortar(d,w,h)})).then(function(rs){rs.forEach(function(d,i){if(d)sl.addImage({data:d,x:i*(w+.04),y:y,w:w,h:h})})})}
     return ratio(f[0]).then(function(r){var hh=Math.min(h,13.33*r),w=hh/r;sl.addImage({data:f[0],x:(13.33-w)/2,y:y+(h-hh)/2,w:w,h:hh})})}
+  // ---- Tablero estilo Power BI: franja de indicadores + 4 gráficos en tarjetas ----
+  function tablero(pp,sl,titulo,tiles,graficos){sl.background={color:'F1F3F2'};
+    sl.addShape(pp.ShapeType.rect,{x:0,y:0,w:13.33,h:.82,fill:{color:V},line:{color:V}});
+    sl.addText(titulo,{x:.35,y:.08,w:9.4,h:.66,fontSize:22,bold:true,color:'FFFFFF',fontFace:'Arial'});
+    sl.addShape(pp.ShapeType.roundRect,{x:10.25,y:.12,w:2.85,h:.58,rectRadius:.06,fill:{color:'FFFFFF'},line:{color:'FFFFFF'}});sl.addImage({data:IMG.banner,x:10.38,y:.17,w:2.6,h:.56});
+    var n=tiles.length,tw=(12.63-(n-1)*.15)/n;
+    tiles.forEach(function(t,i){var x=.35+i*(tw+.15);sl.addShape(pp.ShapeType.rect,{x:x,y:.98,w:tw,h:1.0,fill:{color:'FFFFFF'},line:{color:'DDE3E2'},shadow:{type:'outer',blur:3,offset:1,angle:90,color:'BFC8C6',opacity:.35}});
+      sl.addShape(pp.ShapeType.rect,{x:x,y:.98,w:.07,h:1.0,fill:{color:i%2?'B5BD00':AC},line:{color:i%2?'B5BD00':AC}});
+      sl.addText(String(t[0]),{x:x+.18,y:1.0,w:tw-.25,h:.58,fontSize:24,bold:true,color:V,fontFace:'Arial'});
+      sl.addText(String(t[1]),{x:x+.18,y:1.52,w:tw-.25,h:.42,fontSize:10,color:MUT,fontFace:'Arial',valign:'top'})});
+    var cw=6.24,ch=2.42,pos=[[.35,2.14],[6.74,2.14],[.35,4.68],[6.74,4.68]];
+    return graficos.reduce(function(pr,g,i){return pr.then(function(){var x=pos[i][0],y=pos[i][1];
+      sl.addShape(pp.ShapeType.rect,{x:x,y:y,w:cw,h:ch,fill:{color:'FFFFFF'},line:{color:'DDE3E2'},shadow:{type:'outer',blur:3,offset:1,angle:90,color:'BFC8C6',opacity:.35}});
+      sl.addText(g.tit,{x:x+.15,y:y+.04,w:cw-.3,h:.34,fontSize:11.5,bold:true,color:INK,fontFace:'Arial'});
+      var ax=x+.12,ay=y+.4,aw=cw-.24,ah=ch-.48;
+      if(g.chart){sl.addChart(pp.ChartType.bar,g.chart.data,Object.assign({x:ax,y:ay,w:aw,h:ah},g.chart.opt));return}
+      return png(g.svg,1400).then(function(p){if(!p)return;var w=aw,h=w*p.r;if(h>ah){h=ah;w=h/p.r}sl.addImage({data:p.d,x:ax+(aw-w)/2,y:ay+(ah-h)/2,w:w,h:h})})})},Promise.resolve())
+      .then(function(){sl.addText('Creado por Clara V. Rodas Kürten · Programa de Salud Comunitaria A+S · UST Valdivia',{x:.35,y:7.14,w:12.6,h:.28,fontSize:9,color:MUT,fontFace:'Arial',align:'right'})})}
+  function barraCarreras(c){var ks=Object.keys(c.car).sort();return {data:[{name:'% asistencia',labels:ks,values:ks.map(function(k){return Math.round(c.car[k][0]/c.car[k][1]*100)})}],
+    opt:{barDir:'bar',chartColors:ks.map(function(k,i){return (k==='Otros'?'#9aa7aa':G.colCar(k,i)).replace('#','')}),valAxisMaxVal:100,valAxisMinVal:0,showValue:true,dataLabelFormatCode:'0"%"',dataLabelColor:INK,dataLabelFontSize:9,
+      catAxisLabelFontSize:9,valAxisLabelFontSize:8,valAxisLabelFormatCode:'0"%"',valGridLine:{color:'E3E8E9',size:1},catGridLine:{style:'none'},showLegend:false,barGapWidthPct:45}}}
   function sinTags(s){var d=document.createElement('div');d.innerHTML=s;return d.textContent}
   function generar(){var pedido=Math.max(2,Math.min(CANDS.length,(+$('dpNum').value)|0));if(!S.dpMan&&Object.keys(ELEG).length!==pedido){autoElegir(pedido);pintarDiapos()}
     var L=CANDS.filter(function(z){return ELEG[z.ord]}).sort(function(a,b){return a.ord-b.ord});if(L.length<2)return msg('dpMsg',false,'Elige al menos 2 diapositivas.');
@@ -742,6 +765,12 @@ var G = (function () {
         sl.addShape(pp.ShapeType.rect,{x:0,y:4.05,w:13.33,h:.45,fill:{color:V},line:{color:V}});
         sl.addText('GRACIAS A NUESTROS SOCIOS COMUNITARIOS, ESTUDIANTES Y DOCENTES',{x:.3,y:4.05,w:12.7,h:.45,fontSize:14,bold:true,color:'FFFFFF',align:'center',fontFace:'Arial'});
         sl.addText('Creado por Clara V. Rodas Kürten',{x:.4,y:3.55,w:12.5,h:.35,fontSize:11,color:MUT,align:'center',fontFace:'Arial'});if(z.fotos.length)return franja(sl,z.fotos.slice(2).concat(z.fotos.slice(0,2)),4.5,3);return}
+      if(z.k==='tablero1'){var otras=Object.keys(c.jor).length;
+        return tablero(pp,sl,'Tablero de asistencia',[[c.ins,'inscritos'],[c.asis,'asistieron'],[pct(c.pct),'de asistencia'],[Math.round(c.p50)+' min','mediana de llegada'],[c.noins.length,'no inscritos anotados']],
+          [{tit:'% de asistencia por carrera',chart:barraCarreras(c)},{tit:'Flujo de asistencia',svg:G.sankey(c.rows)},{tit:'Llegadas por bloque de 5 minutos',svg:G.heatmap(c.lleg,z.J)},{tit:'Curva acumulada de ingreso',svg:G.ecdf(c.lleg,z.J)}])}
+      if(z.k==='tablero2'){var pc=G.pchart(c.rows);
+        return tablero(pp,sl,'Tablero de operación y control',[[Math.round(c.p90)+' min','90 % ingresó antes de'],[pct(c.tarde),'llegó con +10 min de atraso'],[c.rech,'intentos rechazados'],[c.otraPersonas,'en jornada equivocada'],[c.manual,'ingresos manuales']],
+          [{tit:'% de asistencia con IC 95 % (Wilson)',svg:G.barrasIC(c.rows,z.J)},{tit:'Control p por asignatura (3σ)',svg:pc.svg},{tit:'Pareto de intentos rechazados',svg:G.pareto(c.causas)},{tit:'Ingresos por supervisor',svg:G.supervisores(c.sup,z.J)}])}
       marco(pp,sl,n);
       if(z.k==='kpis'){tituloSl(sl,'Cifras clave');var tiles=[[c.ins,'estudiantes inscritos en las jornadas'],[c.asis,'asistieron'],[pct(c.pct),'de asistencia']],usados=[String(c.ins),String(c.asis)];
         z.kpiDoc.forEach(function(k){if(tiles.length<6&&usados.indexOf(String(k[0]))<0){tiles.push(k);usados.push(String(k[0]))}});

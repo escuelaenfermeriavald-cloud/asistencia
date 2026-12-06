@@ -79,6 +79,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .pg table{border-collapse:collapse;width:100%;font-size:9pt}.pg td,.pg th{padding:1.4mm 2mm;border-bottom:.5pt solid #e3e8e9;text-align:left}.pg th{color:#5d6b6e;font-weight:600;font-size:8pt}
 .pg td i{display:inline-block;width:3mm;height:3mm;border-radius:1mm;margin-right:2mm;vertical-align:-.3mm}
 .pg .ct{font-size:9.5pt;font-weight:700;margin:2mm 0 1mm}
+.pg .ex{font-size:7.8pt;color:#5d6b6e;margin:1mm 0 2mm;line-height:1.35}
 .pg ul{margin:0 0 3mm;padding-left:5mm}.pg li{margin-bottom:1.6mm}
 .pg.cover{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:40mm}
 .pg.cover .logo{width:62mm}.pg.cover h1{font-size:22pt;margin-top:20mm}.pg.cover .s{font-size:12pt;color:#5d6b6e}.pg.cover .m{margin-top:26mm;font-size:10pt;line-height:1.7}
@@ -139,7 +140,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
       <div class="g2"><div class="card"><h3>Flujo de asistencia (Sankey)</h3><div id="cSankey"></div></div>
         <div class="card"><h3>Asistencia por carrera</h3><div id="cCar"></div><h3 style="margin-top:16px">Llegadas por bloque de 5 minutos</h3><div id="cHeat"></div></div></div>
       <div class="g2b"><div class="card"><h3>Curva acumulada de ingreso (ECDF)</h3><div id="cEcdf"></div></div><div class="card"><h3>% de asistencia con IC 95% (Wilson)</h3><div id="cIC"></div></div></div>
-      <div class="card full"><h3>Gráfico de control p por asignatura</h3><div id="cP"></div><p class="nota">Límites de control a 3σ. Un punto bajo el límite inferior indica una asignatura con asistencia significativamente menor a lo esperado.</p></div>
+      <div class="card full"><h3>Gráfico de control p por asignatura</h3><div id="cP"></div></div>
       <div class="g2b"><div class="card"><h3>Pareto de intentos rechazados</h3><div id="cPar"></div></div><div class="card"><h3>Trazabilidad: ingresos por supervisor</h3><div id="cSup"></div></div></div>
     </section>
 
@@ -474,8 +475,10 @@ var G = (function () {
       .map(function(k){return '<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>'}).join('');
     $('cSankey').innerHTML=G.sankey(c.rows);
     $('cCar').innerHTML=Object.keys(c.car).sort().map(function(k,i){var v=c.car[k];return "<div class='br'><span>"+esc(k)+"</span><div class='tr'><i style='width:"+(v[0]/v[1]*100)+"%;background:"+G.colCar(k,i)+"'></i></div><b>"+pct(v[0]/v[1])+" <span class='sub' style='font-weight:400'>"+v[0]+"/"+v[1]+"</span></b></div>"}).join('');
-    $('cHeat').innerHTML=G.heatmap(c.lleg,JJ);$('cEcdf').innerHTML=G.ecdf(c.lleg,JJ);$('cIC').innerHTML=G.barrasIC(c.rows,JJ);
-    $('cP').innerHTML=G.pchart(c.rows).svg;$('cPar').innerHTML=G.pareto(c.causas);$('cSup').innerHTML=G.supervisores(c.sup,JJ);
+    var ex=function(k){return '<p class="nota">'+esc(explica(k,c,S.data.jornadas))+'</p>'};
+    $('cSankey').innerHTML+=ex('sankey');$('cCar').innerHTML+=ex('carrera');
+    $('cHeat').innerHTML=G.heatmap(c.lleg,JJ)+ex('heat');$('cEcdf').innerHTML=G.ecdf(c.lleg,JJ)+ex('ecdf');$('cIC').innerHTML=G.barrasIC(c.rows,JJ)+ex('ic');
+    $('cP').innerHTML=G.pchart(c.rows).svg+ex('pchart');$('cPar').innerHTML=G.pareto(c.causas)+ex('pareto');$('cSup').innerHTML=G.supervisores(c.sup,JJ)+ex('sup');
     pintarDetalle();prepInforme(false);pintarFirma()}
   $('bRecargar').onclick=function(){$('bRecargar').disabled=true;fetch(api()+'?a=adm&ka='+encodeURIComponent(S.ka),{redirect:'follow'}).then(function(r){return r.json()}).then(function(d){$('bRecargar').disabled=false;if(d.ok){S.data=prep(d);pintarTodo()}}).catch(function(){$('bRecargar').disabled=false})};
 
@@ -504,6 +507,19 @@ var G = (function () {
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='detalle_'+S.dF+'.csv';document.body.append(a);a.click();a.remove()};
 
   // ---------- informe ----------
+  // Explicación breve y con datos de cada gráfico (se usa en el panel, el informe y las diapositivas)
+  function explica(k,c,J){var r={};Object.keys(c.car).forEach(function(x){r[x]=c.car[x][0]/c.car[x][1]});var ks=Object.keys(r).filter(function(x){return x!=='Otros'}).sort(function(a,b){return r[b]-r[a]});
+    if(k==='carrera')return ks.length?'Porcentaje de inscritos de cada carrera que registró su ingreso. Mayor asistencia: '+ks[0]+' ('+pct(r[ks[0]])+'); menor: '+ks[ks.length-1]+' ('+pct(r[ks[ks.length-1]])+').':'Aún no hay datos.';
+    if(k==='sankey')return 'Cada banda va desde la carrera hacia «asistió» o «no asistió» y su grosor es proporcional al número de estudiantes. De '+c.ins+' inscritos, asistieron '+c.asis+' ('+pct(c.pct)+') y no asistieron '+(c.ins-c.asis)+'.';
+    if(k==='heat'){var best=null;Object.keys(c.lleg).forEach(function(j){var b={};c.lleg[j].forEach(function(m){var k2=Math.floor(Math.max(-25,Math.min(49.9,m))/5)*5;b[k2]=(b[k2]||0)+1});Object.keys(b).forEach(function(k2){if(!best||b[k2]>best[2])best=[j,+k2,b[k2]]})});
+      return 'Cada casilla cuenta los ingresos en bloques de 5 minutos respecto de la hora de inicio; mientras más oscura, más personas entraron.'+(best?' El momento de mayor flujo fue en la '+(J[best[0]]?J[best[0]].n:best[0])+', entre '+best[1]+' y '+(best[1]+5)+' min ('+best[2]+' ingresos).':'')}
+    if(k==='ecdf')return 'Muestra qué porcentaje de los asistentes ya había ingresado en cada minuto. La mitad entró antes de los '+Math.round(c.p50)+' min y el 90 % antes de los '+Math.round(c.p90)+' min; el punto marca ese 90 % en cada jornada.';
+    if(k==='ic')return 'Cada barra es el % de asistencia de una carrera en una jornada; la línea vertical es el intervalo de confianza al 95 %. Una línea larga indica pocos estudiantes, por lo que ese porcentaje es menos seguro.';
+    if(k==='pchart'){var pc=G.pchart(c.rows);return 'Cada punto es una asignatura; las líneas rojas son los límites de control (3σ) alrededor de la asistencia global ('+pct(pc.pbar)+'). '+(pc.bajos.length?'Bajo el límite, es decir, con asistencia anormalmente baja: '+pc.bajos.join(', ')+'.':'Ninguna asignatura quedó fuera de los límites: la asistencia fue estable entre asignaturas.')}
+    if(k==='pareto'){var cs=Object.keys(c.causas).sort(function(a,b){return c.causas[b]-c.causas[a]});return c.rech?'Causas por las que no se permitió el ingreso, de la más a la menos frecuente. «'+cs[0]+'» explica el '+pct(c.causas[cs[0]]/c.rech)+' de los '+c.rech+' intentos rechazados; la fila inferior muestra el % acumulado.':'No hubo intentos rechazados.'}
+    if(k==='sup'){var tt={};Object.keys(c.sup).forEach(function(s){tt[s]=0;for(var j in c.sup[s])tt[s]+=c.sup[s][j]});var ss=Object.keys(tt).sort(function(a,b){return tt[b]-tt[a]});
+      return ss.length?'Ingresos que registró cada supervisor, por jornada (trazabilidad). '+ss[0]+' registró más ingresos ('+tt[ss[0]]+') de un total de '+ss.reduce(function(s,x){return s+tt[x]},0)+'.':'Aún no hay ingresos registrados.'}
+    return ''}
   function hallazgos(c){var out=[],r={};Object.keys(c.car).forEach(function(k){r[k]=c.car[k][0]/c.car[k][1]});var ks=Object.keys(r).sort(function(a,b){return r[b]-r[a]});
     out.push('La asistencia global fue de <b>'+pct(c.pct)+'</b> ('+c.asis+' de '+c.ins+' estudiantes inscritos).');
     if(ks.length>1)out.push('La carrera con mayor asistencia fue <b>'+esc(ks[0])+' ('+pct(r[ks[0]])+')</b> y la de menor, <b>'+esc(ks[ks.length-1])+' ('+pct(r[ks[ks.length-1]])+')</b>.');
@@ -525,6 +541,7 @@ var G = (function () {
     if(render)vista()}
   $('iRec').oninput=function(){$('iRec').dataset.tocado=1};
   function informeHTML(){var d=S.data,c=calc('all'),J=d.jornadas,p=d.perfil,cod=codigo(c),ahora=new Date();
+    var EX=function(k){return '<p class="ex">'+esc(explica(k,c,J))+'</p>'};
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
     var ft=function(n){return '<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>'+n+' / 4</span></div>'};
     var car=Object.keys(c.car).sort().map(function(k,i){var v=c.car[k];return '<tr><td><i style="background:'+G.colCar(k,i)+'"></i>'+esc(k)+'</td><td>'+v[1]+'</td><td>'+v[0]+'</td><td><b>'+pct(v[0]/v[1])+'</b></td></tr>'}).join('');
@@ -540,11 +557,11 @@ var G = (function () {
       '<div class="kpis"><div><b>'+c.ins+'</b><span>Inscritos</span></div><div><b>'+c.asis+'</b><span>Asistentes</span></div><div><b>'+pct(c.pct)+'</b><span>Asistencia</span></div><div><b>'+c.rech+'</b><span>Intentos rechazados</span></div><div><b>'+c.noins.length+'</b><span>No inscritos anotados</span></div></div>'+
       '<table><tr><th>Carrera</th><th>Inscritos</th><th>Asistentes</th><th>% asistencia</th></tr>'+car+'</table>'+
       '<h2>2. Asistencia por jornada</h2><table><tr><th>Jornada</th><th>Fecha y hora</th><th>Inscritos</th><th>Asistentes</th><th>%</th></tr>'+jor+'</table>'+
-      '<h2>3. Flujo de asistencia (Sankey)</h2>'+G.sankey(c.rows)+ft(2)+'</section>'+
-    '<section class="pg">'+hd+'<h2 style="margin-top:0">4. Distribución temporal de llegadas</h2>'+G.heatmap(c.lleg,J)+
-      '<div class="two"><div><div class="ct">Curva acumulada de ingreso (ECDF)</div>'+G.ecdf(c.lleg,J)+'</div><div><div class="ct">% de asistencia con IC 95% (Wilson)</div>'+G.barrasIC(c.rows,J)+'</div></div>'+
-      '<h2>5. Control estadístico de la asistencia</h2><div class="ct">Gráfico de control p por asignatura</div>'+G.pchart(c.rows).svg+'<p style="font-size:8pt;color:#5d6b6e">Límites de control a 3σ calculados con la proporción global (p̄).</p>'+ft(3)+'</section>'+
-    '<section class="pg">'+hd+'<h2 style="margin-top:0">6. Operación en la entrada</h2><div class="two"><div><div class="ct">Pareto de intentos rechazados</div>'+G.pareto(c.causas)+'</div><div><div class="ct">Trazabilidad: ingresos por supervisor</div>'+G.supervisores(c.sup,J)+'</div></div>'+
+      '<h2>3. Flujo de asistencia (Sankey)</h2>'+G.sankey(c.rows)+EX('sankey')+ft(2)+'</section>'+
+    '<section class="pg">'+hd+'<h2 style="margin-top:0">4. Distribución temporal de llegadas</h2>'+G.heatmap(c.lleg,J)+EX('heat')+
+      '<div class="two"><div><div class="ct">Curva acumulada de ingreso (ECDF)</div>'+G.ecdf(c.lleg,J)+EX('ecdf')+'</div><div><div class="ct">% de asistencia con IC 95% (Wilson)</div>'+G.barrasIC(c.rows,J)+EX('ic')+'</div></div>'+
+      '<h2>5. Control estadístico de la asistencia</h2><div class="ct">Gráfico de control p por asignatura</div>'+G.pchart(c.rows).svg+EX('pchart')+ft(3)+'</section>'+
+    '<section class="pg">'+hd+'<h2 style="margin-top:0">6. Operación en la entrada</h2><div class="two"><div><div class="ct">Pareto de intentos rechazados</div>'+G.pareto(c.causas)+EX('pareto')+'</div><div><div class="ct">Trazabilidad: ingresos por supervisor</div>'+G.supervisores(c.sup,J)+EX('sup')+'</div></div>'+
       '<h2>7. Hallazgos principales</h2><ul>'+hallazgos(c).map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul>'+
       (rec.length?'<h2>8. Recomendaciones</h2><ul>'+rec.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'')+
       (com?'<p style="margin-top:3mm">'+esc(com).replace(/\n/g,'<br>')+'</p>':'')+
@@ -737,13 +754,14 @@ var G = (function () {
     return graficos.reduce(function(pr,g,i){return pr.then(function(){var x=pos[i][0],y=pos[i][1];
       sl.addShape(pp.ShapeType.rect,{x:x,y:y,w:cw,h:ch,fill:{color:'FFFFFF'},line:{color:'DDE3E2'},shadow:{type:'outer',blur:3,offset:1,angle:90,color:'BFC8C6',opacity:.35}});
       sl.addText(g.tit,{x:x+.15,y:y+.04,w:cw-.3,h:.34,fontSize:11.5,bold:true,color:INK,fontFace:'Arial'});
-      var ax=x+.12,ay=y+.4,aw=cw-.24,ah=ch-.48;
+      var ax=x+.12,ay=y+.36,aw=cw-.24,ah=ch-.36-(g.ex?.6:.08);
+      if(g.ex)sl.addText(g.ex,{x:x+.15,y:y+ch-.6,w:cw-.3,h:.56,fontSize:8.5,color:MUT,fontFace:'Arial',valign:'top'});
       if(g.chart){sl.addChart(pp.ChartType.bar,g.chart.data,Object.assign({x:ax,y:ay,w:aw,h:ah},g.chart.opt));return}
       return png(g.svg,1400).then(function(p){if(!p)return;var w=aw,h=w*p.r;if(h>ah){h=ah;w=h/p.r}sl.addImage({data:p.d,x:ax+(aw-w)/2,y:ay+(ah-h)/2,w:w,h:h})})})},Promise.resolve())
       .then(function(){sl.addText('Creado por Clara V. Rodas Kürten · Programa de Salud Comunitaria A+S · UST Valdivia',{x:.35,y:7.14,w:12.6,h:.28,fontSize:9,color:MUT,fontFace:'Arial',align:'right'})})}
   function barraCarreras(c){var ks=Object.keys(c.car).sort();return {data:[{name:'% asistencia',labels:ks,values:ks.map(function(k){return Math.round(c.car[k][0]/c.car[k][1]*100)})}],
     opt:{barDir:'bar',chartColors:ks.map(function(k,i){return (k==='Otros'?'#9aa7aa':G.colCar(k,i)).replace('#','')}),valAxisMaxVal:100,valAxisMinVal:0,showValue:true,dataLabelFormatCode:'0"%"',dataLabelColor:INK,dataLabelFontSize:9,
-      catAxisLabelFontSize:9,valAxisLabelFontSize:8,valAxisLabelFormatCode:'0"%"',valGridLine:{color:'E3E8E9',size:1},catGridLine:{style:'none'},showLegend:false,barGapWidthPct:45}}}
+      catAxisLabelFontSize:7.5,valAxisLabelFontSize:7.5,valAxisLabelFormatCode:'0"%"',valGridLine:{color:'E3E8E9',size:1},catGridLine:{style:'none'},showLegend:false,barGapWidthPct:45}}}
   function sinTags(s){var d=document.createElement('div');d.innerHTML=s;return d.textContent}
   function generar(){var pedido=Math.max(2,Math.min(CANDS.length,(+$('dpNum').value)|0));if(!S.dpMan&&Object.keys(ELEG).length!==pedido){autoElegir(pedido);pintarDiapos()}
     var L=CANDS.filter(function(z){return ELEG[z.ord]}).sort(function(a,b){return a.ord-b.ord});if(L.length<2)return msg('dpMsg',false,'Elige al menos 2 diapositivas.');
@@ -767,10 +785,10 @@ var G = (function () {
         sl.addText('Creado por Clara V. Rodas Kürten',{x:.4,y:3.55,w:12.5,h:.35,fontSize:11,color:MUT,align:'center',fontFace:'Arial'});if(z.fotos.length)return franja(sl,z.fotos.slice(2).concat(z.fotos.slice(0,2)),4.5,3);return}
       if(z.k==='tablero1'){var otras=Object.keys(c.jor).length;
         return tablero(pp,sl,'Tablero de asistencia',[[c.ins,'inscritos'],[c.asis,'asistieron'],[pct(c.pct),'de asistencia'],[Math.round(c.p50)+' min','mediana de llegada'],[c.noins.length,'no inscritos anotados']],
-          [{tit:'% de asistencia por carrera',chart:barraCarreras(c)},{tit:'Flujo de asistencia',svg:G.sankey(c.rows)},{tit:'Llegadas por bloque de 5 minutos',svg:G.heatmap(c.lleg,z.J)},{tit:'Curva acumulada de ingreso',svg:G.ecdf(c.lleg,z.J)}])}
+          [{tit:'% de asistencia por carrera',chart:barraCarreras(c),ex:explica('carrera',c,z.J)},{tit:'Flujo de asistencia',svg:G.sankey(c.rows),ex:explica('sankey',c,z.J)},{tit:'Llegadas por bloque de 5 minutos',svg:G.heatmap(c.lleg,z.J),ex:explica('heat',c,z.J)},{tit:'Curva acumulada de ingreso',svg:G.ecdf(c.lleg,z.J),ex:explica('ecdf',c,z.J)}])}
       if(z.k==='tablero2'){var pc=G.pchart(c.rows);
         return tablero(pp,sl,'Tablero de operación y control',[[Math.round(c.p90)+' min','90 % ingresó antes de'],[pct(c.tarde),'llegó con +10 min de atraso'],[c.rech,'intentos rechazados'],[c.otraPersonas,'en jornada equivocada'],[c.manual,'ingresos manuales']],
-          [{tit:'% de asistencia con IC 95 % (Wilson)',svg:G.barrasIC(c.rows,z.J)},{tit:'Control p por asignatura (3σ)',svg:pc.svg},{tit:'Pareto de intentos rechazados',svg:G.pareto(c.causas)},{tit:'Ingresos por supervisor',svg:G.supervisores(c.sup,z.J)}])}
+          [{tit:'% de asistencia con IC 95 % (Wilson)',svg:G.barrasIC(c.rows,z.J),ex:explica('ic',c,z.J)},{tit:'Control p por asignatura (3σ)',svg:pc.svg,ex:explica('pchart',c,z.J)},{tit:'Pareto de intentos rechazados',svg:G.pareto(c.causas),ex:explica('pareto',c,z.J)},{tit:'Ingresos por supervisor',svg:G.supervisores(c.sup,z.J),ex:explica('sup',c,z.J)}])}
       marco(pp,sl,n);
       if(z.k==='kpis'){tituloSl(sl,'Cifras clave');var tiles=[[c.ins,'estudiantes inscritos en las jornadas'],[c.asis,'asistieron'],[pct(c.pct),'de asistencia']],usados=[String(c.ins),String(c.asis)];
         z.kpiDoc.forEach(function(k){if(tiles.length<6&&usados.indexOf(String(k[0]))<0){tiles.push(k);usados.push(String(k[0]))}});
@@ -786,13 +804,14 @@ var G = (function () {
           {x:.6,y:1.4,w:7.6,h:5.4,barDir:'bar',chartColors:ks.map(function(k,i){return C(k,i).replace('#','')}),valAxisMaxVal:100,valAxisMinVal:0,showValue:true,dataLabelFormatCode:'0"%"',dataLabelColor:INK,
            catAxisLabelFontSize:14,valAxisLabelFontSize:11,valAxisLabelFormatCode:'0"%"',valGridLine:{color:'E3E8E9',size:1},catGridLine:{style:'none'},showLegend:false,barGapWidthPct:60,dataLabelFontSize:13});
         var rows=[[{text:'Carrera',options:{bold:true,color:MUT}},{text:'Inscritos',options:{bold:true,color:MUT}},{text:'Asistieron',options:{bold:true,color:MUT}}]].concat(ks.map(function(k){return [k,String(c.car[k][1]),String(c.car[k][0])]}));
+        sl.addText(explica('carrera',c,S.data.jornadas),{x:8.4,y:5.2,w:4.5,h:1.4,fontSize:12,color:MUT,fontFace:'Arial',valign:'top'});
         sl.addTable(rows,{x:8.4,y:1.7,w:4.5,colW:[2.1,1.1,1.3],fontSize:13,fontFace:'Arial',color:INK,border:{type:'solid',pt:.5,color:'E3E8E9'},rowH:.45});return}
-      var imgSl=function(tit,svg,nota){tituloSl(sl,tit);return png(svg,1800).then(function(p){if(!p)return;var w=12,h=w*p.r;if(h>5.4){h=5.4;w=h/p.r}sl.addImage({data:p.d,x:(13.33-w)/2,y:1.35,w:w,h:h});if(nota)sl.addText(nota,{x:.6,y:6.65,w:12,h:.35,fontSize:11,color:MUT,fontFace:'Arial'})})};
-      if(z.k==='sankey')return imgSl('Flujo de asistencia',G.sankey(c.rows),c.asis+' de '+c.ins+' estudiantes inscritos asistieron ('+pct(c.pct)+').');
-      if(z.k==='llegadas')return imgSl('Llegadas por bloque de 5 minutos',G.heatmap(c.lleg,z.J),'El 90 % ingresó antes de los '+Math.round(c.p90)+' minutos desde el inicio.');
-      if(z.k==='pchart')return imgSl('Control estadístico por asignatura',G.pchart(c.rows).svg,'Límites de control a 3σ.');
-      if(z.k==='pareto')return imgSl('Intentos rechazados en la entrada',G.pareto(c.causas));
-      if(z.k==='sup')return imgSl('Trazabilidad: ingresos por supervisor',G.supervisores(c.sup,z.J));
+      var imgSl=function(tit,svg,nota){tituloSl(sl,tit);return png(svg,1800).then(function(p){if(!p)return;var w=12,h=w*p.r;if(h>4.75){h=4.75;w=h/p.r}sl.addImage({data:p.d,x:(13.33-w)/2,y:1.3,w:w,h:h});if(nota)sl.addText(nota,{x:.8,y:1.3+h+.12,w:11.7,h:.85,fontSize:13,color:MUT,fontFace:'Arial',valign:'top'})})};
+      if(z.k==='sankey')return imgSl('Flujo de asistencia',G.sankey(c.rows),explica('sankey',c,S.data.jornadas));
+      if(z.k==='llegadas')return imgSl('Llegadas por bloque de 5 minutos',G.heatmap(c.lleg,z.J),explica('heat',c,z.J));
+      if(z.k==='pchart')return imgSl('Control estadístico por asignatura',G.pchart(c.rows).svg,explica('pchart',c,S.data.jornadas));
+      if(z.k==='pareto')return imgSl('Intentos rechazados en la entrada',G.pareto(c.causas),explica('pareto',c,S.data.jornadas));
+      if(z.k==='sup')return imgSl('Trazabilidad: ingresos por supervisor',G.supervisores(c.sup,z.J),explica('sup',c,z.J));
       if(z.k==='hallazgos'){tituloSl(sl,'Hallazgos y recomendaciones');var hs=hallazgos(c).slice(0,5).map(sinTags),rec=$('iRec').value.split('\n').map(function(x){return x.replace(/^[•\-\s]+/,'').trim()}).filter(Boolean).slice(0,3);
         sl.addText(hs.map(function(t){return {text:t,options:{bullet:true,breakLine:true}}}),{x:.6,y:1.4,w:7.4,h:5.3,fontSize:15,color:INK,fontFace:'Arial',valign:'top',paraSpaceAfter:8});
         sl.addShape(pp.ShapeType.roundRect,{x:8.3,y:1.4,w:4.5,h:5.3,rectRadius:.12,fill:{color:'EAF1EC'},line:{color:'EAF1EC'}});

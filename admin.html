@@ -244,7 +244,9 @@ var G = (function () {
   function sankey(rows) {
     var W = 720, H = 270; if (!rows.length) return vacio(W, H);
     var cars = {}; rows.forEach(function (r) { cars[r.car] = (cars[r.car] || 0) + 1; });
-    var lista = Object.keys(cars).sort(function (a, b) { return cars[b] - cars[a]; });
+    var chicas = Object.keys(cars).filter(function (c) { return !CAR[c] && cars[c] < Math.max(3, rows.length * .02); });
+    if (chicas.length) { rows = rows.map(function (r) { return chicas.indexOf(r.car) >= 0 ? { car: 'Otros', a: r.a } : r; }); cars = {}; rows.forEach(function (r) { cars[r.car] = (cars[r.car] || 0) + 1; }); }
+    var lista = Object.keys(cars).sort(function (a, b) { return (a === 'Otros') - (b === 'Otros') || cars[b] - cars[a]; });
     var tot = rows.length, yes = rows.filter(function (r) { return r.a; }).length, gap = 8, top = 10, alto = H - 20;
     var esc1 = (alto - gap * (lista.length - 1)) / tot, esc2 = (alto - gap) / tot;
     var L = {}, y = top; lista.forEach(function (c) { L[c] = [y, y + cars[c] * esc1]; y += cars[c] * esc1 + gap; });
@@ -255,13 +257,17 @@ var G = (function () {
       [['Asistió', true], ['No asistió', false]].forEach(function (o) {
         var v = rows.filter(function (r) { return r.car === c && r.a === o[1]; }).length; if (!v) return;
         var h1 = v * esc1, h2 = v * esc2, a0 = curL[c], b0 = curR[o[0]], xm = (x0 + x1) / 2;
-        out += '<path d="M' + x0 + ' ' + a0 + ' C' + xm + ' ' + a0 + ' ' + xm + ' ' + b0 + ' ' + x1 + ' ' + b0 + ' L' + x1 + ' ' + (b0 + h2) + ' C' + xm + ' ' + (b0 + h2) + ' ' + xm + ' ' + (a0 + h1) + ' ' + x0 + ' ' + (a0 + h1) + ' Z" fill="' + colCar(c, i) + '" fill-opacity="' + (o[1] ? .55 : .2) + '"><title>' + esc(c) + ' → ' + o[0] + ': ' + v + '</title></path>';
+        out += '<path d="M' + x0 + ' ' + a0 + ' C' + xm + ' ' + a0 + ' ' + xm + ' ' + b0 + ' ' + x1 + ' ' + b0 + ' L' + x1 + ' ' + (b0 + h2) + ' C' + xm + ' ' + (b0 + h2) + ' ' + xm + ' ' + (a0 + h1) + ' ' + x0 + ' ' + (a0 + h1) + ' Z" fill="' + (c === 'Otros' ? '#9aa7aa' : colCar(c, i)) + '" fill-opacity="' + (o[1] ? .55 : .2) + '"><title>' + esc(c) + ' → ' + o[0] + ': ' + v + '</title></path>';
         curL[c] += h1; curR[o[0]] += h2;
       });
     });
+    var yl = [], minSep = 30;
+    lista.forEach(function (c, i) { var m = (L[c][0] + L[c][1]) / 2; if (i && m - yl[i - 1] < minSep) m = yl[i - 1] + minSep; yl.push(m); });
+    var exceso = yl.length ? yl[yl.length - 1] - (H - 14) : 0; if (exceso > 0) yl = yl.map(function (y) { return y - exceso; });
     lista.forEach(function (c, i) {
-      out += '<rect x="186" y="' + L[c][0] + '" width="14" height="' + Math.max(2, L[c][1] - L[c][0]) + '" rx="2" fill="' + colCar(c, i) + '"/>';
-      out += t(178, (L[c][0] + L[c][1]) / 2 - 6, c, { a: 'end', fs: 11.5, b: 'middle' }) + t(178, (L[c][0] + L[c][1]) / 2 + 8, cars[c] + ' inscritos', { a: 'end', fs: 10.5, c: MUT, b: 'middle' });
+      out += '<rect x="186" y="' + L[c][0] + '" width="14" height="' + Math.max(2, L[c][1] - L[c][0]) + '" rx="2" fill="' + (c === 'Otros' ? '#9aa7aa' : colCar(c, i)) + '"/>';
+      var m = (L[c][0] + L[c][1]) / 2; if (Math.abs(yl[i] - m) > 3) out += '<path d="M178 ' + yl[i] + ' L184 ' + m + '" stroke="#c9d1d3" fill="none"/>';
+      out += t(176, yl[i] - 6, c, { a: 'end', fs: 11.5, b: 'middle' }) + t(176, yl[i] + 8, cars[c] + ' inscrito' + (cars[c] === 1 ? '' : 's'), { a: 'end', fs: 10.5, c: MUT, b: 'middle' });
     });
     [['Asistió', '#0B4A3F', yes], ['No asistió', '#b9c2c4', tot - yes]].forEach(function (o) {
       var r = Rn[o[0]]; out += '<rect x="520" y="' + r[0] + '" width="14" height="' + Math.max(2, r[1] - r[0]) + '" rx="2" fill="' + o[1] + '"/>';
@@ -435,8 +441,11 @@ var G = (function () {
     d.rows=d.ins.map(function(r){var j=r.js[0]||'';var min=null;if(r.a&&r.t&&J[j]&&J[j].ini)min=(new Date(r.t)-new Date(J[j].ini))/60000;
       return {n:r.n,m:r.m,car:r.car||'Sin carrera',asig:r.asig,j:j,js:r.js,a:r.a,t:r.t,min:min,por:r.por}});
     return d}
+  var CONOCIDAS=['Enfermería','Kinesiología','Terapia Ocupacional','Tecnología Médica'];
   function calc(F){var d=S.data,J=d.jornadas;
-    var rows=d.rows.filter(function(r){return F==='all'||r.js.indexOf(F)>=0});
+    var cnt={};d.rows.forEach(function(r){cnt[r.car]=(cnt[r.car]||0)+1});
+    var rows=d.rows.filter(function(r){return F==='all'||r.js.indexOf(F)>=0}).map(function(r){
+      if(CONOCIDAS.indexOf(r.car)<0&&cnt[r.car]<Math.max(3,d.rows.length*.02)){var o={};for(var k in r)o[k]=r[k];o.car='Otros';return o}return r});
     var log=d.log.filter(function(l){return F==='all'||l.j===F});
     var lleg={};rows.forEach(function(r){if(r.min!=null)(lleg[r.j]=lleg[r.j]||[]).push(r.min)});
     var mins=[].concat.apply([],Object.keys(lleg).map(function(k){return lleg[k]})).sort(function(a,b){return a-b});
@@ -628,13 +637,21 @@ var G = (function () {
           // fotos grandes (las de las franjas de fotos), achicadas a JPEG
           var grandes=fotosMedia.filter(function(m){var f=zip.file(m);var t=f&&f._data&&f._data.uncompressedSize;return f&&/\.(png|jpe?g)$/i.test(m)&&(t==null||t>120000)}).slice(0,8);
           return grandes.reduce(function(pr,m,i){return pr.then(function(lista){progreso('Preparando foto '+(i+1)+' de '+grandes.length+'…');
-            return zip.file(m).async('base64').then(function(b64){return achicar('data:image/'+(/png$/i.test(m)?'png':'jpeg')+';base64,'+b64,1280,600).then(function(j){if(j&&lista.length<6)lista.push(j);return lista})})})},Promise.resolve([]))
+            return zip.file(m).async('base64').then(function(b64){return achicar('data:image/'+(/png$/i.test(m)?'png':'jpeg')+';base64,'+b64,1280,600).then(function(j){return j?dividir(j):[]}).then(function(js){js.forEach(function(j){if(lista.length<6&&lista.indexOf(j)<0)lista.push(j)});return lista})})})},Promise.resolve([]))
           .then(function(fotos){return {bloques:bloques,fotos:fotos}})})})})}
   function achicar(src,max,minW){return new Promise(function(ok){var im=new Image();im.onload=function(){if(minW&&im.width<minW)return ok(null);var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
     if(minW){var D=x.getImageData(0,0,c.width,c.height).data,H={},n=0;for(var i=0;i<D.length;i+=4*37){var q=(D[i]>>4)+'_'+(D[i+1]>>4)+'_'+(D[i+2]>>4);H[q]=(H[q]||0)+1;n++}
       var top=Object.keys(H).map(function(k){return H[k]}).sort(function(a,b){return b-a}).slice(0,6).reduce(function(s,v){return s+v},0);if(top/n>.5)return ok(null)}
     ok(c.toDataURL('image/jpeg',.82))};im.onerror=function(){ok(null)};im.src=src})}
+  // separa un collage de fotos (con líneas blancas al medio) en fotos individuales
+  function dividir(src){return new Promise(function(ok){var im=new Image();im.onload=function(){var w=im.width,h=im.height,c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.drawImage(im,0,0);
+      var D=x.getImageData(0,0,w,h).data,blanco=function(px,py){var i=(py*w+px)*4;return Math.min(D[i],D[i+1],D[i+2])>225};
+      var linea=function(vert){var a=Math.round((vert?w:h)*.4),b=Math.round((vert?w:h)*.6),mejor=-1,mx=0;for(var k=a;k<=b;k++){var n=0,t=0;for(var s=0;s<(vert?h:w);s+=3){t++;if(vert?blanco(k,s):blanco(s,k))n++}if(n/t>mx){mx=n/t;mejor=k}}return mx>.85?mejor:-1};
+      var cx=linea(true),cy=linea(false);if(cx<0&&cy<0)return ok([src]);
+      var xs=cx<0?[[0,w]]:[[0,cx-2],[cx+3,w]],ys=cy<0?[[0,h]]:[[0,cy-2],[cy+3,h]],out=[];
+      ys.forEach(function(yy){xs.forEach(function(xx){var o=document.createElement('canvas');o.width=xx[1]-xx[0];o.height=yy[1]-yy[0];if(o.width<200||o.height<150)return;
+        o.getContext('2d').drawImage(c,xx[0],yy[0],o.width,o.height,0,0,o.width,o.height);out.push(o.toDataURL('image/jpeg',.85))})});ok(out.length?out:[src])};im.onerror=function(){ok([src])};im.src=src})}
   var DOCS={};
   function pintarDocs(){var L=S.data.docs||[],box=$('docLista');
     if(!L.length){box.innerHTML='<p class="sub">Aún no has subido documentos.</p>';return}
@@ -675,15 +692,15 @@ var G = (function () {
     if(n<3)x=x.filter(function(z){return z.k!=='cierre'});x.slice(0,n).forEach(function(z){ELEG[z.ord]=true})}
   function pintarDiapos(){var L=CANDS.slice().sort(function(a,b){return a.ord-b.ord}),n=Object.keys(ELEG).length;$('dpN').textContent=n;
     $('dpLista').innerHTML=L.map(function(z){return '<label class="it" style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #eef2f2;margin:0;font-weight:400;cursor:pointer"><input type="checkbox" style="width:auto" data-o="'+z.ord+'"'+(ELEG[z.ord]?' checked':'')+'><span style="flex:1"><b>'+esc(z.nom)+'</b><br><span class="sub" style="font-size:12px">'+esc(z.src)+'</span></span><span class="pill '+(z.pts>=80?'ok':z.pts>=55?'y':'no')+'">'+(z.pts>=80?'Muy importante':z.pts>=55?'Importante':'Complementaria')+'</span></label>'}).join('');
-    $('dpLista').querySelectorAll('input').forEach(function(i){i.onchange=function(){if(i.checked)ELEG[i.dataset.o]=true;else delete ELEG[i.dataset.o];pintarDiapos()}})}
+    $('dpLista').querySelectorAll('input').forEach(function(i){i.onchange=function(){if(i.checked)ELEG[i.dataset.o]=true;else delete ELEG[i.dataset.o];S.dpMan=true;$('dpNum').value=Object.keys(ELEG).length;pintarDiapos()}})}
   function prepDiapos(){var L=S.data.docs||[],m=$('dpMsg');m.className='msg ok';m.textContent=L.length?'Cargando documentos…':'No hay documentos subidos: la presentación usará solo los datos de la app. Puedes subir uno en «Documentos».';
     Promise.all(L.map(function(d){return cargarDoc(d.id).then(function(x){x.nombre=d.nombre;return x})})).then(function(docs){CANDS=candidatos(docs);
       var por=CANDS[0].portada;if(!$('dpTit').dataset.tocado)$('dpTit').value=por&&por.textos&&por.textos[0]?por.textos[0]:'Jornada de Cierre de Vinculación con el Medio';
       if(!$('dpSub').dataset.tocado)$('dpSub').value=por&&por.textos&&por.textos[1]?por.textos[1]:'Programa de Salud Comunitaria';
-      $('dpMax').textContent=CANDS.length;autoElegir(Math.min(+$('dpNum').value||6,CANDS.length));pintarDiapos();if(L.length)m.className='msg hidden'}).catch(function(){msg('dpMsg',false,'No se pudieron cargar los documentos. Intenta de nuevo.')})}
+      $('dpMax').textContent=CANDS.length;S.dpMan=false;autoElegir(Math.max(2,Math.min(+$('dpNum').value||6,CANDS.length)));pintarDiapos();if(L.length)m.className='msg hidden'}).catch(function(){msg('dpMsg',false,'No se pudieron cargar los documentos. Intenta de nuevo.')})}
   $('dpTit').oninput=function(){this.dataset.tocado=1};$('dpSub').oninput=function(){this.dataset.tocado=1};
-  function setN(n){n=Math.max(2,Math.min(CANDS.length||2,n));$('dpNum').value=n;autoElegir(n);pintarDiapos()}
-  $('dpMenos').onclick=function(){setN((+$('dpNum').value||6)-1)};$('dpMas').onclick=function(){setN((+$('dpNum').value||6)+1)};$('dpNum').onchange=function(){setN(+this.value||2)};
+  function setN(n){n=Math.max(2,Math.min(CANDS.length||2,n|0));$('dpNum').value=n;S.dpMan=false;autoElegir(n);pintarDiapos()}
+  $('dpMenos').onclick=function(){setN((+$('dpNum').value||6)-1)};$('dpMas').onclick=function(){setN((+$('dpNum').value||6)+1)};$('dpNum').onchange=function(){setN(+this.value||2)};$('dpNum').oninput=function(){var v=+this.value;if(v>=2&&v<=CANDS.length){S.dpMan=false;autoElegir(v);pintarDiapos()}};
 
   // SVG -> PNG (para poner los gráficos de la app como imagen)
   function png(svgTxt,ancho){return new Promise(function(ok){var m=svgTxt.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/),w=+m[1],h=+m[2],k=ancho/w;
@@ -695,9 +712,18 @@ var G = (function () {
     sl.addText('Programa de Salud Comunitaria A+S · UST Valdivia',{x:.5,y:7.14,w:7,h:.34,fontSize:10,color:'FFFFFF',fontFace:'Arial'});
     sl.addText('Creado por Clara V. Rodas Kürten   '+n,{x:7.3,y:7.14,w:5.6,h:.34,fontSize:10,color:'D9ECE8',align:'right',fontFace:'Arial'});
     sl.addImage({data:IMG.banner,x:10.6,y:.3,w:2.35,h:.51})}
-  function franja(sl,fotos,y,h){var f=fotos.slice(0,4);if(!f.length)return;var w=13.33/f.length;f.forEach(function(d,i){sl.addImage({data:d,x:i*w,y:y,w:w,h:h,sizing:{type:'cover',w:w,h:h}})})}
+  var RAT={};function ratio(d){if(RAT[d])return Promise.resolve(RAT[d]);return new Promise(function(ok){var im=new Image();im.onload=function(){RAT[d]=im.height/im.width;ok(RAT[d])};im.onerror=function(){ok(.66)};im.src=d})}
+  function recortar(d,w,h){return new Promise(function(ok){var im=new Image();im.onload=function(){var R=w/h,iw=im.width,ih=im.height,sw,sh;
+      if(iw/ih>R){sh=ih;sw=ih*R}else{sw=iw;sh=iw/R}var c=document.createElement('canvas');c.width=Math.round(Math.min(1400,sw));c.height=Math.round(c.width/R);
+      c.getContext('2d').drawImage(im,(iw-sw)/2,(ih-sh)*.35,sw,sh,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85))};im.onerror=function(){ok(null)};im.src=d})}
+  // franja de fotos: con 2 o más, cada foto rellena su recuadro (recortada, sin estirar); con 1, se muestra completa sobre fondo verde
+  function franja(sl,fotos,y,h){var f=fotos.slice(0,4);if(!f.length)return Promise.resolve();
+    sl.addShape('rect',{x:0,y:y,w:13.33,h:h,fill:{color:V},line:{color:V}});
+    if(f.length>=2){var w=(13.33-(f.length-1)*.04)/f.length;return Promise.all(f.map(function(d){return recortar(d,w,h)})).then(function(rs){rs.forEach(function(d,i){if(d)sl.addImage({data:d,x:i*(w+.04),y:y,w:w,h:h})})})}
+    return ratio(f[0]).then(function(r){var hh=Math.min(h,13.33*r),w=hh/r;sl.addImage({data:f[0],x:(13.33-w)/2,y:y+(h-hh)/2,w:w,h:hh})})}
   function sinTags(s){var d=document.createElement('div');d.innerHTML=s;return d.textContent}
-  function generar(){var L=CANDS.filter(function(z){return ELEG[z.ord]}).sort(function(a,b){return a.ord-b.ord});if(L.length<2)return msg('dpMsg',false,'Elige al menos 2 diapositivas.');
+  function generar(){var pedido=Math.max(2,Math.min(CANDS.length,(+$('dpNum').value)|0));if(!S.dpMan&&Object.keys(ELEG).length!==pedido){autoElegir(pedido);pintarDiapos()}
+    var L=CANDS.filter(function(z){return ELEG[z.ord]}).sort(function(a,b){return a.ord-b.ord});if(L.length<2)return msg('dpMsg',false,'Elige al menos 2 diapositivas.');
     var b=$('dpGen');b.disabled=true;var m=$('dpMsg');m.className='msg ok';m.textContent='Armando la presentación…';
     var pp=new PptxGenJS();pp.layout='LAYOUT_WIDE';pp.author=S.data.perfil.nombre;pp.title=$('dpTit').value;
     var C=G.colCar,n=0;
@@ -708,14 +734,14 @@ var G = (function () {
         sl.addText($('dpSub').value,{x:.6,y:2.75,w:12,h:.8,fontSize:30,color:V,fontFace:'Arial'});
         sl.addShape(pp.ShapeType.rect,{x:0,y:4.05,w:13.33,h:.45,fill:{color:V},line:{color:V}});
         sl.addText((z.portada&&z.portada.textos&&z.portada.textos.filter(function(t){return /facultad|universidad|sede/i.test(t)})[0])||'FACULTAD DE SALUD · UNIVERSIDAD SANTO TOMÁS, SEDE VALDIVIA',{x:.3,y:4.05,w:12.7,h:.45,fontSize:14,bold:true,color:'FFFFFF',align:'center',fontFace:'Arial'});
-        if(z.fotos.length)franja(sl,z.fotos,4.5,3);else sl.addShape(pp.ShapeType.rect,{x:0,y:4.5,w:13.33,h:3,fill:{color:'EAF1EC'},line:{color:'EAF1EC'}});return}
+        if(z.fotos.length)return franja(sl,z.fotos,4.5,3);sl.addShape(pp.ShapeType.rect,{x:0,y:4.5,w:13.33,h:3,fill:{color:'EAF1EC'},line:{color:'EAF1EC'}});return}
       if(z.k==='cierre'){sl.background={color:'FFFFFF'};sl.addImage({data:IMG.banner,x:9.2,y:.35,w:3.7,h:.8});
         sl.addText('¡Muchas gracias!',{x:.6,y:1.5,w:12,h:1.2,fontSize:48,bold:true,color:AC,align:'center',fontFace:'Arial'});
         var lema=z.cierre&&z.cierre.textos?z.cierre.textos.filter(function(t){return !/gracias/i.test(t)&&t.length<60})[0]:'';
         sl.addText(lema||$('dpSub').value,{x:.6,y:2.65,w:12,h:.8,fontSize:28,color:V,align:'center',fontFace:'Arial'});
         sl.addShape(pp.ShapeType.rect,{x:0,y:4.05,w:13.33,h:.45,fill:{color:V},line:{color:V}});
         sl.addText('GRACIAS A NUESTROS SOCIOS COMUNITARIOS, ESTUDIANTES Y DOCENTES',{x:.3,y:4.05,w:12.7,h:.45,fontSize:14,bold:true,color:'FFFFFF',align:'center',fontFace:'Arial'});
-        if(z.fotos.length)franja(sl,z.fotos.slice(2).concat(z.fotos.slice(0,2)),4.5,3);sl.addText('Creado por Clara V. Rodas Kürten',{x:.4,y:3.55,w:12.5,h:.35,fontSize:11,color:MUT,align:'center',fontFace:'Arial'});return}
+        sl.addText('Creado por Clara V. Rodas Kürten',{x:.4,y:3.55,w:12.5,h:.35,fontSize:11,color:MUT,align:'center',fontFace:'Arial'});if(z.fotos.length)return franja(sl,z.fotos.slice(2).concat(z.fotos.slice(0,2)),4.5,3);return}
       marco(pp,sl,n);
       if(z.k==='kpis'){tituloSl(sl,'Cifras clave');var tiles=[[c.ins,'estudiantes inscritos en las jornadas'],[c.asis,'asistieron'],[pct(c.pct),'de asistencia']],usados=[String(c.ins),String(c.asis)];
         z.kpiDoc.forEach(function(k){if(tiles.length<6&&usados.indexOf(String(k[0]))<0){tiles.push(k);usados.push(String(k[0]))}});

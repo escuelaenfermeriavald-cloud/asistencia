@@ -87,7 +87,9 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .repwrap.editando [contenteditable]:focus{outline:2px solid #0B4A3F;background:#fffbe8}
 .repwrap{background:#c9d1d3;border-radius:12px;padding:16px;overflow:auto;max-height:78vh}
 .repwrap .pg{transform-origin:top left;margin:0 auto 16px;box-shadow:0 2px 12px rgba(0,0,0,.18)}
-@media (max-width:900px){.app{flex-direction:column}nav{width:auto;height:auto;position:static;flex-direction:row;flex-wrap:wrap}nav .lg,nav .sp,nav .yo{display:none}.g2,.g2b{grid-template-columns:1fr}main{padding:16px}}
+@media (max-width:900px){.app{flex-direction:column}nav{width:auto;height:auto;position:sticky;top:0;z-index:20;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:8px;gap:4px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{white-space:nowrap;flex:none;padding:10px 12px;font-size:15px}nav .lg,nav .sp,nav .yo{display:none}.g2,.g2b{grid-template-columns:1fr!important}main{padding:14px}}
+@media (max-width:900px){.card,.g2>*,.g2b>*,main,section{min-width:0;max-width:100%}}
+@media (max-width:700px){#cSankey,#cHeat,#cEcdf,#cIC,#cP,#cPar,#cSup{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}#cSankey>svg,#cHeat>svg,#cEcdf>svg,#cIC>svg,#cP>svg,#cPar>svg,#cSup>svg{min-width:640px}.desliza{display:block!important}.top{flex-wrap:wrap;gap:10px}.cgo{width:min(560px,86vw)}}
 
 /* ===== Informe (A4) ===== */
 .pg{width:210mm;height:297mm;position:relative;padding:38mm 18mm 22mm;overflow:hidden;background:#fff;color:#1d2a2c;font-size:10pt;line-height:1.45}
@@ -162,6 +164,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
       <div class="top"><div><h1>Jornada de Cierre de Vinculación con el Medio</h1><div class="sub" id="eSub"></div></div>
         <div class="row" style="margin:0"><button class="btn s" id="bRecargar">↻ Actualizar datos</button><button class="btn" data-ir="inf">📄 Generar informe PDF</button></div></div>
       <div class="chips" id="chips"></div>
+      <p class="desliza" style="display:none;margin:6px 0 0;font-size:14px;color:var(--mut)">👉 En el teléfono, desliza los gráficos hacia el lado para verlos completos.</p>
       <div class="kp" id="kpis"></div>
       <div class="g2"><div class="card"><h3>Flujo de asistencia (Sankey)</h3><div id="cSankey"></div></div>
         <div class="card"><h3>Asistencia por carrera</h3><div id="cCar"></div><h3 style="margin-top:16px">Llegadas por bloque de 5 minutos</h3><div id="cHeat"></div></div></div>
@@ -1128,6 +1131,114 @@ var G = (function () {
     .catch(function(e){b.disabled=false;msg('dpMsg',false,'No se pudo generar la presentación ('+(e&&e.message||e)+').')})}
   $('dpGen').onclick=generar;
 
+})();
+</script>
+<script>// Accesibilidad: tamaño de letra, colores, letra legible, lectura en voz alta. Creado para el sistema de C. V. Rodas Kürten.
+(function () {
+  if (window.__a11y) return; window.__a11y = 1;
+  var K = 'a11y:v1', st = { z: 0, tema: '', legible: false, voz: false, tocar: false, vel: 1 };
+  try { var g = JSON.parse(localStorage.getItem(K) || 'null'); if (g) for (var k in g) st[k] = g[k]; } catch (e) {}
+  var Z = [1, 1.15, 1.3, 1.5, 1.75];
+  var css = '' +
+    '@media screen{' +
+    'html.a11y-oscuro{filter:invert(.92) hue-rotate(180deg)}' +
+    'html.a11y-contraste{filter:invert(1) hue-rotate(180deg) contrast(1.45)}' +
+    'html.a11y-oscuro :is(img,video,canvas,picture,#qr,.pg,.a11y-keep),html.a11y-contraste :is(img,video,canvas,picture,#qr,.pg,.a11y-keep){filter:invert(1) hue-rotate(180deg)}' +
+    'html.a11y-oscuro .pg :is(img,canvas),html.a11y-contraste .pg :is(img,canvas),html.a11y-oscuro #qr :is(img,canvas),html.a11y-contraste #qr :is(img,canvas){filter:none}' +
+    'html.a11y-contraste body :is(button,a,input,select,textarea){outline:2px solid currentColor;outline-offset:1px}' +
+    'html.a11y-crema{--bg:#f6efdc;--card:#fffaf0;filter:sepia(.12)}html.a11y-crema body{background:#f6efdc}' +
+    'html.a11y-legible body :not(svg):not(svg *):not(.pg):not(.pg *){font-family:Verdana,"Atkinson Hyperlegible",Tahoma,sans-serif!important;letter-spacing:.03em;word-spacing:.12em}' +
+    'html.a11y-legible body :is(p,li,label,td){line-height:1.65!important}' +
+    'html.a11y-tocar body *:hover:not(#a11yRoot *){outline:2px dashed #0b6b74;outline-offset:2px}' +
+    '}' +
+    '#a11yRoot{position:fixed;left:14px;bottom:14px;z-index:2147483000;font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2a2c}' +
+    '#a11yBtn{width:56px;height:56px;border-radius:50%;border:3px solid #fff;background:#0B4A3F;color:#fff;font-size:28px;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}' +
+    '#a11yBtn:focus-visible,#a11yPan button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}' +
+    '#a11yPan{position:absolute;left:0;bottom:66px;width:min(330px,calc(100vw - 28px));max-height:calc(100vh - 100px);overflow:auto;background:#fff;border:2px solid #0B4A3F;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}' +
+    '#a11yPan[hidden]{display:none}#a11yPan h2{font-size:18px;margin:0 0 10px;color:#0B4A3F}#a11yPan h3{font-size:14px;margin:12px 0 6px;color:#5d6b6e;text-transform:none}' +
+    '#a11yPan .r{display:flex;gap:6px;flex-wrap:wrap}#a11yPan button{font:600 15px/1.2 system-ui,sans-serif;border:2px solid #0B4A3F;background:#fff;color:#0B4A3F;border-radius:10px;padding:9px 12px;cursor:pointer;min-height:44px}' +
+    '#a11yPan button[aria-pressed=true]{background:#0B4A3F;color:#fff}#a11yPan .big{flex:1}' +
+    '#a11yPan .x{position:absolute;top:8px;right:8px;border:0;min-height:0;padding:6px 10px}#a11yPan small{display:block;color:#5d6b6e;font-size:13px;margin-top:6px}';
+  var s = document.createElement('style'); s.id = 'a11yCss'; s.textContent = css; document.head.appendChild(s);
+
+  var root = document.createElement('div'); root.id = 'a11yRoot'; root.className = 'a11y-keep';
+  root.innerHTML = '<button id="a11yBtn" type="button" aria-label="Opciones de accesibilidad" aria-expanded="false" aria-controls="a11yPan" title="Accesibilidad"><span aria-hidden="true">♿</span></button>' +
+    '<div id="a11yPan" role="dialog" aria-label="Opciones de accesibilidad" hidden>' +
+    '<button type="button" class="x" data-a="cerrar" aria-label="Cerrar">✕</button><h2>Accesibilidad</h2>' +
+    '<h3>Tamaño de la letra</h3><div class="r"><button type="button" class="big" data-a="z-" aria-label="Letra más pequeña">A−</button><button type="button" class="big" data-a="z0" aria-label="Tamaño normal">100 %</button><button type="button" class="big" data-a="z+" aria-label="Letra más grande">A+</button></div>' +
+    '<h3>Colores</h3><div class="r"><button type="button" data-t="">Normal</button><button type="button" data-t="contraste">Alto contraste</button><button type="button" data-t="oscuro">Oscuro</button><button type="button" data-t="crema">Fondo crema</button></div>' +
+    '<h3>Lectura</h3><div class="r"><button type="button" data-a="legible">Letra más legible</button></div>' +
+    '<h3>Voz</h3><div class="r"><button type="button" class="big" data-a="leer">▶ Leer esta pantalla</button><button type="button" data-a="parar" aria-label="Detener lectura">■ Detener</button></div>' +
+    '<div class="r" style="margin-top:6px"><button type="button" data-a="tocar">Leer lo que toco</button><button type="button" data-a="voz">Leer avisos solos</button><button type="button" data-a="vel">Voz lenta</button></div>' +
+    '<small>También funciona con los lectores de pantalla del teléfono (VoiceOver en iPhone, TalkBack en Android).</small>' +
+    '<div class="r" style="margin-top:10px"><button type="button" data-a="reset" class="big">Restablecer todo</button></div></div>';
+  var pan = root.querySelector('#a11yPan'), btn = root.querySelector('#a11yBtn');
+
+  function guardar() { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} }
+  function aplicar() {
+    var h = document.documentElement; ['a11y-oscuro', 'a11y-contraste', 'a11y-crema'].forEach(function (c) { h.classList.remove(c); });
+    if (st.tema) h.classList.add('a11y-' + st.tema);
+    h.classList.toggle('a11y-legible', !!st.legible); h.classList.toggle('a11y-tocar', !!st.tocar);
+    document.body.style.zoom = Z[st.z] === 1 ? '' : Z[st.z];
+    root.style.zoom = Z[st.z] === 1 ? '' : 1 / Z[st.z];
+    pan.querySelectorAll('[data-t]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.t === st.tema)); });
+    [['legible', 'legible'], ['tocar', 'tocar'], ['voz', 'voz']].forEach(function (x) { pan.querySelector('[data-a="' + x[0] + '"]').setAttribute('aria-pressed', String(!!st[x[1]])); });
+    pan.querySelector('[data-a="vel"]').setAttribute('aria-pressed', String(st.vel < 1));
+    pan.querySelector('[data-a="z0"]').textContent = Math.round(Z[st.z] * 100) + ' %';
+  }
+  // ---------- voz ----------
+  var sint = window.speechSynthesis, vozEs = null;
+  function elegirVoz() { if (!sint) return; var vs = sint.getVoices(); vozEs = vs.filter(function (v) { return /^es[-_]CL/i.test(v.lang); })[0] || vs.filter(function (v) { return /^es[-_](419|US|MX|AR)/i.test(v.lang); })[0] || vs.filter(function (v) { return /^es/i.test(v.lang); })[0] || null; }
+  if (sint) { elegirVoz(); sint.onvoiceschanged = elegirVoz; }
+  function hablar(txt, cortar) {
+    if (!sint) { alertaSinVoz(); return; } if (cortar !== false) sint.cancel();
+    txt = String(txt || '').replace(/[✕✔↶▶■♿▦📊📄✍️📁🖼️👥📋✉️]/gu, ' ').replace(/\s+/g, ' ').trim(); if (!txt) return;
+    var partes = txt.match(/[^.!?;\n]{1,220}[.!?;\n]?/g) || [txt];
+    partes.forEach(function (p) { var u = new SpeechSynthesisUtterance(p.trim()); u.lang = vozEs ? vozEs.lang : 'es-CL'; if (vozEs) u.voice = vozEs; u.rate = st.vel; sint.speak(u); });
+  }
+  function alertaSinVoz() { var m = document.createElement('small'); m.textContent = 'Este navegador no permite la lectura en voz alta. Prueba con Chrome o Safari.'; pan.appendChild(m); }
+  function textoPantalla() {
+    var sel = window.getSelection && String(window.getSelection()); if (sel && sel.trim().length > 2) return sel;
+    var main = document.querySelector('main') || document.body, out = [];
+    [].slice.call(main === document.body ? document.body.children : [main]).forEach(function (el) { if (el.id !== 'a11yRoot' && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') out.push(el.innerText); });
+    return out.join('. \n');
+  }
+  function textoDe(el) {
+    var t = el.closest('button,a,label,h1,h2,h3,h4,p,li,td,th,input,select,textarea,[aria-label],[role=status],[role=alert]') || el;
+    if (/^(INPUT|TEXTAREA)$/.test(t.tagName)) { var lb = t.labels && t.labels[0]; return (lb ? lb.innerText + ': ' : '') + (t.value || t.placeholder || ''); }
+    if (t.tagName === 'SELECT') return (t.labels && t.labels[0] ? t.labels[0].innerText + ': ' : '') + (t.options[t.selectedIndex] || {}).text;
+    return t.getAttribute('aria-label') || t.innerText || t.textContent || '';
+  }
+  document.addEventListener('click', function (e) { if (!st.tocar || root.contains(e.target)) return; hablar(textoDe(e.target)); }, true);
+  // Avisos automáticos: lee lo que cambia en zonas aria-live / role=status|alert
+  var ultimo = '', tm = null;
+  new MutationObserver(function (ms) {
+    if (!st.voz) return; var zonas = [];
+    ms.forEach(function (m) { var n = m.target.nodeType === 1 ? m.target : m.target.parentElement; var z = n && n.closest && n.closest('[aria-live]:not([aria-live=off]),[role=status],[role=alert]'); if (z && zonas.indexOf(z) < 0 && !root.contains(z)) zonas.push(z); });
+    if (!zonas.length) return; clearTimeout(tm);
+    tm = setTimeout(function () { var t = zonas.map(function (z) { return z.innerText; }).join('. ').trim(); if (t && t !== ultimo) { ultimo = t; hablar(t); } }, 250);
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+
+  // ---------- panel ----------
+  function abrir(on) { pan.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) { var f = pan.querySelector('[aria-pressed=true]') || pan.querySelector('button.big'); if (f) f.focus(); } else btn.focus(); }
+  btn.addEventListener('click', function () { abrir(pan.hidden); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pan.hidden) abrir(false); });
+  pan.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; var a = b.dataset.a;
+    if (b.dataset.t != null) { st.tema = b.dataset.t; }
+    else if (a === 'z+') st.z = Math.min(Z.length - 1, st.z + 1);
+    else if (a === 'z-') st.z = Math.max(0, st.z - 1);
+    else if (a === 'z0') st.z = 0;
+    else if (a === 'legible' || a === 'tocar' || a === 'voz') { st[a] = !st[a]; if (st[a] && a !== 'legible') hablar(a === 'tocar' ? 'Lectura al tocar activada. Toca cualquier texto o botón para escucharlo.' : 'Lectura automática de avisos activada.'); }
+    else if (a === 'vel') { st.vel = st.vel < 1 ? 1 : .8; hablar(st.vel < 1 ? 'Voz lenta.' : 'Voz normal.'); }
+    else if (a === 'leer') { abrir(false); hablar(textoPantalla()); return; }
+    else if (a === 'parar') { if (sint) sint.cancel(); return; }
+    else if (a === 'reset') { st = { z: 0, tema: '', legible: false, voz: false, tocar: false, vel: 1 }; if (sint) sint.cancel(); }
+    else if (a === 'cerrar') { abrir(false); return; }
+    guardar(); aplicar();
+  });
+  function montar() { document.body.appendChild(root); aplicar(); }
+  if (document.body) montar(); else document.addEventListener('DOMContentLoaded', montar);
 })();
 </script>
 </body>

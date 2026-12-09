@@ -68,6 +68,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .repwrap.editando .pg .sep::after{content:'espacio';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:600 9px system-ui;color:#6b8285}
 .repwrap.editando .pg .salto{height:7mm;border-top:2px dashed #b5543c;text-align:center}.salto span{font:700 9px system-ui;color:#b5543c;background:#fff;padding:0 6px;position:relative;top:-7px}
 .repwrap:not(.editando) .salto span{display:none}
+.delsalto{border:0;background:#b5543c;color:#fff;border-radius:4px;font:700 9px/1 system-ui,sans-serif;padding:3px 6px;margin-left:6px;cursor:pointer;pointer-events:auto}
 .pg .addbar{display:flex;gap:6px;flex-wrap:wrap;margin:1.5mm 0 3mm}.pg .addbar .delcol{display:inline-block}
 .addrow,.addcol,.addper,.addgraf{border:1.5px dashed #0B4A3F;background:#f1f8f6;color:#0B4A3F;border-radius:5px;font:600 10px/1.2 system-ui,sans-serif;padding:4px 9px;cursor:pointer}
 .repwrap.editando .pg td.cc,.repwrap.editando .pg th.cc{background:#fffbe8;outline:1px dashed #c9a63a;min-width:12mm}
@@ -904,7 +905,7 @@ var G = (function () {
     var del=S.inf.del;bloques(box).forEach(function(x){if(del.indexOf(x.sig)>=0)quitarGrupo(x.el)});
     box.querySelectorAll('.two').forEach(function(x){if(!x.children.length)x.remove()});
     S.inf.ins.forEach(function(s){var B=bloques(box),x=B.filter(function(b){return b.sig===s.after})[0];if(!x)return;var ref=x.el.parentNode.classList.contains('two')?x.el.parentNode:x.el;
-      var d=document.createElement('div');d.className=s.t==='salto'?'salto':'sep';d.dataset.sep=s.id;if(s.t==='salto'){d.innerHTML='<span>— página nueva —</span>';
+      var d=document.createElement('div');d.className=s.t==='salto'?'salto':'sep';d.dataset.sep=s.id;if(s.t==='salto'){d.innerHTML='<span>— página nueva — <button type="button" class="delsalto" data-id="'+s.id+'" title="Quitar este salto de página">✕ Quitar salto</button></span>';
         // El salto va ANTES del bloque (y de su título, si lo tiene): así el título nunca queda solo al final de una hoja
         var p=ref.previousElementSibling;while(p&&(/^H[12]$/.test(p.tagName)||p.classList.contains('ct')||p.classList.contains('rs')))
           {ref=p;p=p.previousElementSibling}ref.parentNode.insertBefore(d,ref)}
@@ -953,6 +954,7 @@ var G = (function () {
     if(b.parentNode&&b.parentNode.id==='qBtn'){var sig=b.parentNode.dataset.sig;if(!sig)return;
       if(d.q==='del')return cambio(function(){if(sig.indexOf('g:u:')===0){var id=sig.slice(4);S.inf.graf=S.inf.graf.filter(function(g){return g.id!==id})}else if(sig.indexOf('sep:')===0)S.inf.ins=S.inf.ins.filter(function(s){return 'sep:'+s.id!==sig});else S.inf.del.push(sig)});
       return cambio(function(){S.inf.ins.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),after:sig,t:d.q})})}
+    if(b.classList.contains('delsalto'))return cambio(function(){S.inf.ins=S.inf.ins.filter(function(s){return s.id!==d.id})});
     if(b.classList.contains('addgraf')){var tb=b.dataset.tb,ms=medidasU(tb);return pedir('Agregar gráfico con los datos de esta tabla',[{k:'med',l:'¿Qué quieres mostrar?',sel:ms},{k:'tipo',l:'Tipo de gráfico',sel:[['hbar','Barras horizontales'],['col','Columnas'],['dona','Anillo'],['apil','Barras apiladas'],['punto','Puntos'],['linea','Líneas'],['icon','Pictograma'],['tabla','Tabla de colores']]},{k:'tit',l:'Título del gráfico',opc:1,ph:'Si lo dejas vacío, se pone solo'}],function(v){
       var g={id:Date.now().toString(36),tb:tb,med:v.med,tipo:v.tipo},ok=opcU(g);if(ok.indexOf(g.tipo)<0)g.tipo=ok[0];
       g.tit=v.tit||(ms.filter(function(x){return x[0]===v.med})[0][1].replace(/^Columna «(.*)» \(números\)$/,'$1')+(tb==='car'?' por carrera':tb==='jor'?' por jornada':''));cambio(function(){S.inf.graf.push(g)})})}

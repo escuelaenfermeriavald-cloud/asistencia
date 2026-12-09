@@ -875,12 +875,16 @@ var G = (function () {
     var del=S.inf.del;bloques(box).forEach(function(x){if(del.indexOf(x.sig)>=0)quitarGrupo(x.el)});
     box.querySelectorAll('.two').forEach(function(x){if(!x.children.length)x.remove()});
     S.inf.ins.forEach(function(s){var B=bloques(box),x=B.filter(function(b){return b.sig===s.after})[0];if(!x)return;var ref=x.el.parentNode.classList.contains('two')?x.el.parentNode:x.el;
-      var d=document.createElement('div');d.className=s.t==='salto'?'salto':'sep';d.dataset.sep=s.id;if(s.t==='salto')d.innerHTML='<span>— salto de página —</span>';ref.parentNode.insertBefore(d,ref.nextSibling)});
+      var d=document.createElement('div');d.className=s.t==='salto'?'salto':'sep';d.dataset.sep=s.id;if(s.t==='salto'){d.innerHTML='<span>— página nueva —</span>';
+        // El salto va ANTES del bloque (y de su título, si lo tiene): así el título nunca queda solo al final de una hoja
+        var p=ref.previousElementSibling;while(p&&(/^H[12]$/.test(p.tagName)||p.classList.contains('ct')||p.classList.contains('rs')))
+          {ref=p;p=p.previousElementSibling}ref.parentNode.insertBefore(d,ref)}
+      else ref.parentNode.insertBefore(d,ref.nextSibling)});
     box.querySelectorAll('[data-o]').forEach(function(el){var t=S.inf.txt[el.getAttribute('data-o')];if(t!=null)el.innerHTML=t});
     var h=box.innerHTML;box.remove();return repaginar(h,'repwrap editando')}
   function editarPintar(){var v=$('vista'),sc=v.scrollTop,foco=document.activeElement&&document.activeElement.classList.contains('num')?[document.activeElement.dataset.tb,document.activeElement.dataset.k,document.activeElement.dataset.f]:null;
     var rp=construir();v.innerHTML=rp.html;
-    bloques(v).forEach(function(x){x.el.classList.add('blk');x.el.setAttribute('data-sig',x.sig)});var qb=document.createElement('div');qb.id='qBtn';qb.innerHTML='<button type="button" class="del" data-q="esp" title="Agregar un espacio debajo">＋ Espacio</button><button type="button" class="del" data-q="salto" title="Empezar página nueva después de este bloque">⤓ Salto de página</button><button type="button" class="del rojo" data-q="del">✕ Quitar</button>';v.appendChild(qb);
+    bloques(v).forEach(function(x){x.el.classList.add('blk');x.el.setAttribute('data-sig',x.sig)});var qb=document.createElement('div');qb.id='qBtn';qb.innerHTML='<button type="button" class="del" data-q="esp" title="Agregar un espacio debajo">＋ Espacio</button><button type="button" class="del" data-q="salto" title="Este bloque (con su título) empieza en una página nueva">⤒ Página nueva aquí</button><button type="button" class="del rojo" data-q="del">✕ Quitar</button>';v.appendChild(qb);
     escalar();estadoEdit();pintarQuitados();v.scrollTop=sc;$('eDes').disabled=!S.hist.length;
     if(foco){var n=v.querySelector('input.num[data-tb="'+foco[0]+'"][data-k="'+foco[1].replace(/"/g,'\\"')+'"][data-f="'+foco[2]+'"]');if(n)n.focus({preventScroll:true})}}
   var NOMG={sankey:'Flujo de asistencia',heat:'Llegadas por bloque',ecdf:'Curva acumulada',ic:'Asistencia por carrera y jornada',pchart:'Asistencia por asignatura',pareto:'Intentos rechazados',sup:'Ingresos por supervisor'},NOMC={i:'Inscritos',a:'Asistentes',p:'%',f:'Fecha y hora'};

@@ -196,7 +196,7 @@ button.sec{background:#e6eeee;color:var(--ink);margin-top:10px}
 <script>// Accesibilidad: tamaño de letra, colores, letra legible, lectura en voz alta. Creado para el sistema de C. V. Rodas Kürten.
 (function () {
   if (window.__a11y) return; window.__a11y = 1;
-  var K = 'a11y:v1', st = { z: 0, tema: '', legible: false, voz: false, tocar: false, vel: 1 };
+  var K = 'a11y:v1', st = { z: 0, tema: '', legible: false, dislexia: false, regla: false, voz: false, tocar: false, vel: 1, saludo: true };
   try { var g = JSON.parse(localStorage.getItem(K) || 'null'); if (g) for (var k in g) st[k] = g[k]; } catch (e) {}
   var Z = [1, 1.15, 1.3, 1.5, 1.75];
   var css = '' +
@@ -209,10 +209,15 @@ button.sec{background:#e6eeee;color:var(--ink);margin-top:10px}
     'html.a11y-crema{--bg:#f6efdc;--card:#fffaf0;filter:sepia(.12)}html.a11y-crema body{background:#f6efdc}' +
     'html.a11y-legible body :not(svg):not(svg *):not(.pg):not(.pg *){font-family:Verdana,"Atkinson Hyperlegible",Tahoma,sans-serif!important;letter-spacing:.03em;word-spacing:.12em}' +
     'html.a11y-legible body :is(p,li,label,td){line-height:1.65!important}' +
+    '@font-face{font-family:"OpenDyslexic";font-style:normal;font-weight:400;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic@5.3.1/files/opendyslexic-latin-400-normal.woff2) format("woff2")}' +
+    '@font-face{font-family:"OpenDyslexic";font-style:normal;font-weight:700;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic@5.3.1/files/opendyslexic-latin-700-normal.woff2) format("woff2")}' +
+    'html.a11y-dislexia body :not(svg):not(svg *):not(.pg):not(.pg *):not(#a11yRoot):not(#a11yRoot *){font-family:OpenDyslexic,Verdana,Tahoma,sans-serif!important;font-style:normal!important;letter-spacing:.05em;word-spacing:.18em;text-align:left!important}' +
+    'html.a11y-dislexia body :is(p,li,label,td,span,div){line-height:1.75!important}html.a11y-dislexia:not(.a11y-oscuro):not(.a11y-contraste) body{background:#f6efdc}' +
+    '#a11yRegla{position:fixed;left:0;right:0;height:2.6em;top:40%;pointer-events:none;z-index:2147482999;box-shadow:0 0 0 100vmax rgba(20,30,32,.38);border-top:2px solid #e8b931;border-bottom:2px solid #e8b931;display:none}html.a11y-regla #a11yRegla{display:block}' +
     'html.a11y-tocar body *:hover:not(#a11yRoot *){outline:2px dashed #0b6b74;outline-offset:2px}' +
     '}' +
     '#a11yRoot{position:fixed;right:14px;bottom:14px;z-index:2147483000;font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2a2c}' +
-    '#a11yBtn{width:50px;height:50px;border-radius:50%;border:3px solid #fff;background:#0B4A3F;color:#fff;font-size:25px;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}' +
+    '#a11yBtn{width:50px;height:50px;border-radius:50%;border:3px solid #fff;background:#0B4A3F;color:#fff;font-size:25px;padding:0;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}' +
     '#a11yBtn:focus-visible,#a11yPan button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}' +
     '#a11yPan{position:absolute;right:0;bottom:60px;width:min(330px,calc(100vw - 28px));max-height:calc(100vh - 100px);overflow:auto;background:#fff;border:2px solid #0B4A3F;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}' +
     '#a11yPan[hidden]{display:none}#a11yPan h2{font-size:18px;margin:0 0 10px;color:#0B4A3F}#a11yPan h3{font-size:14px;margin:12px 0 6px;color:#5d6b6e;text-transform:none}' +
@@ -222,14 +227,15 @@ button.sec{background:#e6eeee;color:var(--ink);margin-top:10px}
   var s = document.createElement('style'); s.id = 'a11yCss'; s.textContent = css; document.head.appendChild(s);
 
   var root = document.createElement('div'); root.id = 'a11yRoot'; root.className = 'a11y-keep';
-  root.innerHTML = '<button id="a11yBtn" type="button" aria-label="Opciones de accesibilidad" aria-expanded="false" aria-controls="a11yPan" title="Accesibilidad"><span aria-hidden="true">♿</span></button>' +
+  root.innerHTML = '<button id="a11yBtn" type="button" aria-label="Opciones de accesibilidad" aria-expanded="false" aria-controls="a11yPan" title="Accesibilidad"><svg aria-hidden="true" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10.2"/><circle cx="12" cy="6.4" r="1.5" fill="currentColor" stroke="none"/><path d="M6.6 9.4c1.8.6 3.6.9 5.4.9s3.6-.3 5.4-.9M12 10.3v4.1M12 14.4l-2.6 4.6M12 14.4l2.6 4.6"/></svg></button>' +
     '<div id="a11yPan" role="dialog" aria-label="Opciones de accesibilidad" hidden>' +
     '<button type="button" class="x" data-a="cerrar" aria-label="Cerrar">✕</button><h2>Accesibilidad</h2>' +
     '<h3>Tamaño de la letra</h3><div class="r"><button type="button" class="big" data-a="z-" aria-label="Letra más pequeña">A−</button><button type="button" class="big" data-a="z0" aria-label="Tamaño normal">100 %</button><button type="button" class="big" data-a="z+" aria-label="Letra más grande">A+</button></div>' +
     '<h3>Colores</h3><div class="r"><button type="button" data-t="">Normal</button><button type="button" data-t="contraste">Alto contraste</button><button type="button" data-t="oscuro">Oscuro</button><button type="button" data-t="crema">Fondo crema</button></div>' +
-    '<h3>Lectura</h3><div class="r"><button type="button" data-a="legible">Letra más legible</button></div>' +
+    '<h3>Lectura y dislexia</h3><div class="r"><button type="button" data-a="legible">Letra más legible</button><button type="button" data-a="dislexia">Modo dislexia</button><button type="button" data-a="regla">Regla de lectura</button></div>' +
+    '<small>Modo dislexia: letra OpenDyslexic, más espacio entre letras y líneas, y fondo crema. La regla de lectura marca la línea que estás leyendo y sigue al mouse o a tu dedo.</small>' +
     '<h3>Voz</h3><div class="r"><button type="button" class="big" data-a="leer">▶ Leer esta pantalla</button><button type="button" data-a="parar" aria-label="Detener lectura">■ Detener</button></div>' +
-    '<div class="r" style="margin-top:6px"><button type="button" data-a="tocar">Leer lo que toco</button><button type="button" data-a="voz">Leer avisos solos</button><button type="button" data-a="vel">Voz lenta</button></div>' +
+    '<div class="r" style="margin-top:6px"><button type="button" data-a="tocar">Leer lo que toco</button><button type="button" data-a="voz">Leer avisos solos</button><button type="button" data-a="vel">Voz lenta</button>' + (window.A11Y_SALUDO ? '<button type="button" data-a="saludo">Saludo de voz al entrar</button>' : '') + '</div>' +
     '<small>También funciona con los lectores de pantalla del teléfono (VoiceOver en iPhone, TalkBack en Android).</small>' +
     '<div class="r" style="margin-top:10px"><button type="button" data-a="reset" class="big">Restablecer todo</button></div></div>';
   var pan = root.querySelector('#a11yPan'), btn = root.querySelector('#a11yBtn');
@@ -238,11 +244,11 @@ button.sec{background:#e6eeee;color:var(--ink);margin-top:10px}
   function aplicar() {
     var h = document.documentElement; ['a11y-oscuro', 'a11y-contraste', 'a11y-crema'].forEach(function (c) { h.classList.remove(c); });
     if (st.tema) h.classList.add('a11y-' + st.tema);
-    h.classList.toggle('a11y-legible', !!st.legible); h.classList.toggle('a11y-tocar', !!st.tocar);
+    h.classList.toggle('a11y-legible', !!st.legible); h.classList.toggle('a11y-tocar', !!st.tocar); h.classList.toggle('a11y-dislexia', !!st.dislexia); h.classList.toggle('a11y-regla', !!st.regla);
     document.body.style.zoom = Z[st.z] === 1 ? '' : Z[st.z];
     root.style.zoom = Z[st.z] === 1 ? '' : 1 / Z[st.z];
     pan.querySelectorAll('[data-t]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.t === st.tema)); });
-    [['legible', 'legible'], ['tocar', 'tocar'], ['voz', 'voz']].forEach(function (x) { pan.querySelector('[data-a="' + x[0] + '"]').setAttribute('aria-pressed', String(!!st[x[1]])); });
+    ['legible', 'tocar', 'voz', 'dislexia', 'regla', 'saludo'].forEach(function (x) { var b = pan.querySelector('[data-a="' + x + '"]'); if (b) b.setAttribute('aria-pressed', String(!!st[x])); });
     pan.querySelector('[data-a="vel"]').setAttribute('aria-pressed', String(st.vel < 1));
     pan.querySelector('[data-a="z0"]').textContent = Math.round(Z[st.z] * 100) + ' %';
   }
@@ -253,7 +259,7 @@ button.sec{background:#e6eeee;color:var(--ink);margin-top:10px}
   function hablar(txt, cortar) {
     if (!sint) { alertaSinVoz(); return; } if (cortar !== false) sint.cancel();
     txt = String(txt || '').replace(/[✕✔↶▶■♿▦📊📄✍️📁🖼️👥📋✉️]/gu, ' ').replace(/\s+/g, ' ').trim(); if (!txt) return;
-    var partes = txt.match(/[^.!?;\n]{1,220}[.!?;\n]?/g) || [txt];
+    var hayEs = !!vozEs; var partes = txt.match(/[^.!?;\n]{1,220}[.!?;\n]?/g) || [txt];
     partes.forEach(function (p) { var u = new SpeechSynthesisUtterance(p.trim()); u.lang = vozEs ? vozEs.lang : 'es-CL'; if (vozEs) u.voice = vozEs; u.rate = st.vel; sint.speak(u); });
   }
   function alertaSinVoz() { var m = document.createElement('small'); m.textContent = 'Este navegador no permite la lectura en voz alta. Prueba con Chrome o Safari.'; pan.appendChild(m); }
@@ -289,15 +295,24 @@ button.sec{background:#e6eeee;color:var(--ink);margin-top:10px}
     else if (a === 'z+') st.z = Math.min(Z.length - 1, st.z + 1);
     else if (a === 'z-') st.z = Math.max(0, st.z - 1);
     else if (a === 'z0') st.z = 0;
+    else if (a === 'dislexia' || a === 'regla' || a === 'saludo') { st[a] = !st[a]; if (a === 'saludo') hablar(st.saludo ? 'Saludo de voz activado.' : 'Saludo de voz desactivado.'); }
     else if (a === 'legible' || a === 'tocar' || a === 'voz') { st[a] = !st[a]; if (st[a] && a !== 'legible') hablar(a === 'tocar' ? 'Lectura al tocar activada. Toca cualquier texto o botón para escucharlo.' : 'Lectura automática de avisos activada.'); }
     else if (a === 'vel') { st.vel = st.vel < 1 ? 1 : .8; hablar(st.vel < 1 ? 'Voz lenta.' : 'Voz normal.'); }
     else if (a === 'leer') { abrir(false); hablar(textoPantalla()); return; }
     else if (a === 'parar') { if (sint) sint.cancel(); return; }
-    else if (a === 'reset') { st = { z: 0, tema: '', legible: false, voz: false, tocar: false, vel: 1 }; if (sint) sint.cancel(); }
+    else if (a === 'reset') { st = { z: 0, tema: '', legible: false, dislexia: false, regla: false, voz: false, tocar: false, vel: 1, saludo: true }; if (sint) sint.cancel(); }
     else if (a === 'cerrar') { abrir(false); return; }
     guardar(); aplicar();
   });
-  function montar() { document.body.appendChild(root); aplicar(); }
+  var regla = document.createElement('div'); regla.id = 'a11yRegla'; regla.setAttribute('aria-hidden', 'true');
+  function moverRegla(y) { if (st.regla) regla.style.top = Math.max(0, y - regla.offsetHeight / 2) + 'px'; }
+  document.addEventListener('mousemove', function (e) { moverRegla(e.clientY); }, { passive: true });
+  document.addEventListener('touchmove', function (e) { if (e.touches[0]) moverRegla(e.touches[0].clientY - 40); }, { passive: true });
+  // API para las páginas: hablar y saludar (el saludo espera el primer toque si el navegador aún no permite sonido)
+  window.a11y = { hablar: hablar, opciones: st, saludar: function (txt) { if (!st.saludo || !sint) return;
+    var ua = navigator.userActivation; if (ua && !ua.hasBeenActive) { var una = function () { document.removeEventListener('pointerdown', una, true); document.removeEventListener('keydown', una, true); setTimeout(function () { hablar(txt); }, 150); }; document.addEventListener('pointerdown', una, true); document.addEventListener('keydown', una, true); }
+    else hablar(txt); } };
+  function montar() { document.body.appendChild(root); document.body.appendChild(regla); aplicar(); }
   if (document.body) montar(); else document.addEventListener('DOMContentLoaded', montar);
 })();
 </script>

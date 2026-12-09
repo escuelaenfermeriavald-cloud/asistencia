@@ -215,7 +215,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
           <p class="nota">Al presionar «Descargar PDF» se abre la ventana de impresión: elige <b>Guardar como PDF</b> como destino.</p>
         </div>
         <div style="min-width:0">
-          <div class="ebar hidden" id="eBar"><div><b>Modo edición.</b> Cambia los números de las tablas y todo se recalcula (totales, porcentajes, gráficos y textos). Con <b>✕</b> quitas filas o columnas; con <b>▦ Cambiar gráfico</b> eliges otro tipo. Haz clic en cualquier texto para corregirlo. Las páginas se reacomodan solas.</div>
+          <div class="ebar hidden" id="eBar"><div><b>Modo edición.</b> Cambia los números de las tablas y todo se recalcula (totales, porcentajes, gráficos y textos). Para quitar <b>una fila</b> usa la ✕ roja al inicio de la fila; para <b>una columna</b>, la ✕ junto a su título; con <b>▦ Cambiar gráfico</b> eliges otro tipo. Haz clic en cualquier texto para corregirlo. Las páginas se reacomodan solas.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" id="eDes" disabled>↶ Deshacer</button><button class="btn s" id="eCan">Cancelar</button><button class="btn s" id="eFin">✔ Terminar</button><button class="btn" id="eFinPdf">✔ Terminar y descargar PDF</button></div><div id="eQuit" class="equit"></div></div>
           <div class="msg ok hidden" id="eEst"></div>
           <div class="repwrap" id="vista"></div>
@@ -688,8 +688,10 @@ var G = (function () {
   function paginasAus(cars,titulo,porCarrera,firmaHTML,o){o=o||{};var g=ausentes(o.rows),J=S.data.jornadas,CAP=33,pags=[],cur='',u=0;
     var cierra=function(){if(cur)pags.push(cur);cur='';u=0};
     var alto=function(r){return (String(r.asig||'').length>40||String(r.n||'').length>28||String(r.m||'').length>36)?1.8:1};
-    var cp=o.rows?colsP('aus'):[],cg=cp.length?'':'<colgroup><col style="width:6%"><col style="width:25%"><col style="width:31%"><col style="width:28%"><col style="width:10%"></colgroup>';
-    var tabla=function(filas,desde){return '<table class="aus">'+cg+'<tr><th>N°</th><th>Nombre</th><th>Correo</th><th>Asignatura</th><th>Jornada</th>'+(o.rows?thP('aus',o.ed):'')+'</tr>'+filas.map(function(r,i){return '<tr><td>'+(desde+i+1)+(o.ed?'<button class="delrow" data-tb="m" data-k="'+esc(claveF(r))+'" title="Quitar a esta persona del informe" aria-label="Quitar '+esc(r.n)+'">✕</button>':'')+'</td><td>'+esc(r.n)+'</td><td>'+esc(r.m)+'</td><td>'+esc(r.asig||'')+'</td><td>'+esc(J[r.j]?J[r.j].n:r.j)+'</td>'+(o.rows?tdP('aus',claveF(r),o.ed):'')+'</tr>'}).join('')+'</table>'};
+    var hA=function(k){return o.rows&&S.inf.hide['aus:'+k]},dA=function(k,tx){return o.ed?'<button class="delcol" data-tb="aus" data-k="'+k+'" title="Quitar columna «'+tx+'»" aria-label="Quitar columna '+tx+'">✕</button>':''};
+    var CA=[['n','Nombre',function(r){return esc(r.n)}],['m','Correo',function(r){return esc(r.m)}],['asig','Asignatura',function(r){return esc(r.asig||'')}],['j','Jornada',function(r){return esc(J[r.j]?J[r.j].n:r.j)}]].filter(function(x){return !hA(x[0])});
+    var cp=o.rows?colsP('aus'):[],cg=(cp.length||CA.length<4)?'':'<colgroup><col style="width:6%"><col style="width:25%"><col style="width:31%"><col style="width:28%"><col style="width:10%"></colgroup>';
+    var tabla=function(filas,desde){return '<table class="aus">'+cg+'<tr><th>N°</th>'+CA.map(function(x){return '<th>'+x[1]+dA(x[0],x[1])+'</th>'}).join('')+(o.rows?thP('aus',o.ed):'')+'</tr>'+filas.map(function(r,i){return '<tr><td>'+(desde+i+1)+(o.ed?'<button class="delrow" data-tb="m" data-k="'+esc(claveF(r))+'" title="Quitar a esta persona del informe" aria-label="Quitar '+esc(r.n)+'">✕</button>':'')+'</td>'+CA.map(function(x){return '<td>'+x[2](r)+'</td>'}).join('')+(o.rows?tdP('aus',claveF(r),o.ed):'')+'</tr>'}).join('')+'</table>'};
     var gA=o.rows&&S.inf.graf.some(function(g){return g.tb==='aus'})?graficosTabla('aus',calcInf(),J,o.ed):'';
     cur='<h2 style="margin-top:0">'+titulo+'</h2>'+(o.ed?barraAdd('aus',true):'')+gA;u=(o.ed?3:2)+(gA?12:0);
     if(!cars.length){cur+='<p>Todos los inscritos registraron su ingreso.</p>';cierra()}
@@ -917,11 +919,11 @@ var G = (function () {
     bloques(v).forEach(function(x){x.el.classList.add('blk');x.el.setAttribute('data-sig',x.sig)});var qb=document.createElement('div');qb.id='qBtn';qb.innerHTML='<button type="button" class="del" data-q="esp" title="Agregar un espacio debajo">＋ Espacio</button><button type="button" class="del" data-q="salto" title="Este bloque (con su título) empieza en una página nueva">⤒ Página nueva aquí</button><button type="button" class="del rojo" data-q="del">✕ Quitar</button>';v.appendChild(qb);
     escalar();estadoEdit();pintarQuitados();v.scrollTop=sc;$('eDes').disabled=!S.hist.length;
     if(foco){var n=v.querySelector('input.num[data-tb="'+foco[0]+'"][data-k="'+foco[1].replace(/"/g,'\\"')+'"][data-f="'+foco[2]+'"]');if(n)n.focus({preventScroll:true})}}
-  var NOMG={sankey:'Flujo de asistencia',heat:'Llegadas por bloque',ecdf:'Curva acumulada',ic:'Asistencia por carrera y jornada',pchart:'Asistencia por asignatura',pareto:'Intentos rechazados',sup:'Ingresos por supervisor'},NOMC={i:'Inscritos',a:'Asistentes',p:'%',f:'Fecha y hora'};
+  var NOMG={sankey:'Flujo de asistencia',heat:'Llegadas por bloque',ecdf:'Curva acumulada',ic:'Asistencia por carrera y jornada',pchart:'Asistencia por asignatura',pareto:'Intentos rechazados',sup:'Ingresos por supervisor'},NOMC={i:'Inscritos',a:'Asistentes',p:'%',f:'Fecha y hora',n:'Nombre',m:'Correo',asig:'Asignatura',j:'Jornada'};
   function pintarQuitados(){var M=S.inf,ch=[],J=S.data.jornadas;
     Object.keys(M.outCar).forEach(function(k){ch.push(['car',k,k])});Object.keys(M.outJor).forEach(function(k){ch.push(['jor',k,J[k]?J[k].n:k])});
     var nm=Object.keys(M.outM).length;if(nm)ch.push(['m','*',nm+(nm===1?' persona':' personas')]);
-    Object.keys(M.hide).forEach(function(k){var p=k.split(':');ch.push(['col',k,'Columna '+NOMC[p[1]]+(p[0]==='jor'?' (jornadas)':'')])});
+    Object.keys(M.hide).forEach(function(k){var p=k.split(':');ch.push(['col',k,'Columna '+NOMC[p[1]]+(p[0]==='jor'?' (jornadas)':p[0]==='aus'?' (anexo)':'')])});
     M.del.forEach(function(s){ch.push(['blk',s,s.indexOf('g:')===0?'Gráfico: '+(NOMG[s.slice(2)]||s):'«'+s.slice(2).replace(/#\d+$/,'').replace(/\u0001\d+$/,'').slice(0,28)+'…»'])});
     $('eQuit').innerHTML=ch.length?'<span>Quitado del informe (clic para devolver):</span>'+ch.map(function(x){return '<button type="button" class="chip" data-rt="'+x[0]+'" data-rk="'+esc(x[1])+'">'+esc(x[2])+' ↶</button>'}).join(''):''}
   function editar(){if(S.editando)return;if($('v-inf').classList.contains('hidden'))return;S.editando=true;S.inf0=JSON.stringify(S.inf);S.hist=[];editarPintar();$('eBar').scrollIntoView({behavior:'smooth',block:'nearest'})}
@@ -944,7 +946,7 @@ var G = (function () {
   $('vista').addEventListener('change',function(e){var i=e.target;if(!S.editando||!i.classList.contains('num'))return;var v=Math.max(0,Math.round(+i.value||0)),tb=i.dataset.tb,k=i.dataset.k,f=i.dataset.f;
     cambio(function(){if(tb==='car'){var m=grupoCar();ajustar(function(r){return (m[r.car]||r.car)===k},f,v)}else ajustar(function(r){return r.j===k},f,v)})});
   $('vista').addEventListener('mouseover',function(e){if(!S.editando)return;var q=$('qBtn');if(!q||q.contains(e.target))return;var el=e.target.closest('.blk');if(!el){return}var v=$('vista'),r=el.getBoundingClientRect(),vr=v.getBoundingClientRect();
-    q.style.display='flex';q.style.top=Math.max(0,r.top-vr.top+v.scrollTop-12)+'px';q.style.left=Math.max(0,r.right-vr.left+v.scrollLeft-q.offsetWidth)+'px';q.dataset.sig=el.dataset.sig;
+    q.style.display='flex';q.style.top=Math.max(0,r.top-vr.top+v.scrollTop-12)+'px';q.style.left=Math.max(0,r.right-vr.left+v.scrollLeft-q.offsetWidth)+'px';q.dataset.sig=el.dataset.sig;var qd=q.querySelector('[data-q=del]');if(qd)qd.textContent=el.tagName==='TABLE'?'✕ Quitar tabla completa':el.classList.contains('chartw')||el.querySelector(':scope > .chartw')?'✕ Quitar gráfico':el.classList.contains('sep')?'✕ Quitar espacio':'✕ Quitar';
     v.querySelectorAll('.blk.sel').forEach(function(x){x.classList.remove('sel')});el.classList.add('sel')});
   $('vista').addEventListener('mouseleave',function(){var q=$('qBtn');if(q)q.style.display='none';$('vista').querySelectorAll('.blk.sel').forEach(function(x){x.classList.remove('sel')})});
   $('vista').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('num')){e.preventDefault();e.target.blur()}});

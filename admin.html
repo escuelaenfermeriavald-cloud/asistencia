@@ -79,6 +79,9 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .pg table{border-collapse:collapse;width:100%;font-size:9pt}.pg td,.pg th{padding:1.4mm 2mm;border-bottom:.5pt solid #e3e8e9;text-align:left}.pg th{color:#5d6b6e;font-weight:600;font-size:8pt}
 .pg td i{display:inline-block;width:3mm;height:3mm;border-radius:1mm;margin-right:2mm;vertical-align:-.3mm}
 .pg .ct{font-size:9.5pt;font-weight:700;margin:2mm 0 1mm}
+.pg table.aus{font-size:7.8pt;table-layout:fixed}.pg table.aus td,.pg table.aus th{padding:1.1mm 1.4mm;vertical-align:top}.pg table.aus td:nth-child(3){word-break:break-all}.pg table.aus td:nth-child(5){white-space:nowrap}
+.pg .rs{font-size:9pt;color:#5d6b6e;margin:0 0 2mm}
+.chk{display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:.92rem;cursor:pointer}.chk input{width:auto;margin-top:3px}
 .pg .ex{font-size:7.8pt;color:#5d6b6e;margin:1mm 0 2mm;line-height:1.35}
 .pg ul{margin:0 0 3mm;padding-left:5mm}.pg li{margin-bottom:1.6mm}
 .pg.cover{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:40mm}
@@ -165,10 +168,16 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
           <label for="iFecha">Fecha y lugar</label><input id="iFecha">
           <label for="iRec">Recomendaciones (puedes editarlas)</label><textarea id="iRec"></textarea>
           <label for="iCom">Comentario final de la coordinadora (opcional)</label><textarea id="iCom" style="min-height:70px"></textarea>
+          <label class="chk"><input type="checkbox" id="iAnx" checked> Incluir anexo con los nombres de quienes no asistieron, por carrera</label>
           <button class="btn s" style="width:100%;margin-top:12px" id="bVista">↻ Actualizar vista previa</button>
           <p class="nota">Al presionar «Descargar PDF» se abre la ventana de impresión: elige <b>Guardar como PDF</b> como destino.</p>
         </div>
         <div class="repwrap" id="vista"></div>
+      </div>
+      <div class="card" style="margin-top:14px"><h3>Lista de inasistentes para enviar a cada carrera</h3>
+        <p class="nota" style="margin-top:0">PDF aparte, firmado, con los estudiantes que no registraron ingreso. Si eliges «Todas», cada carrera empieza en una página nueva.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="aCar" style="flex:1 1 220px"></select>
+          <button class="btn s" id="aVer">Ver</button><button class="btn" id="aPdf">⬇ PDF de inasistentes</button></div>
       </div>
     </section>
 
@@ -536,14 +545,47 @@ var G = (function () {
     if(c.causas['Correo no inscrito']>0)out.push('Verificar la nómina con las carreras antes de la actividad para reducir los correos no inscritos.');
     return out.map(function(x){return '• '+x}).join('\n')}
   function codigo(c){var s=JSON.stringify([c.ins,c.asis,c.rech,c.noins.length,S.data.ahora]),hh=2166136261;for(var i=0;i<s.length;i++){hh^=s.charCodeAt(i);hh=Math.imul(hh,16777619)>>>0}var x=hh.toString(16).toUpperCase().padStart(8,'0');return 'VCM-'+x.slice(0,4)+'-'+x.slice(4)}
-  function prepInforme(render){var c=calc('all');if(!$('iRec').dataset.tocado)$('iRec').value=recomendaciones(c);
+  function prepInforme(render){llenarCarreras();var c=calc('all');if(!$('iRec').dataset.tocado)$('iRec').value=recomendaciones(c);
     if(!$('iFecha').value){var J=S.data.jornadas,f=Object.keys(J).map(function(k){return J[k].d.split(',')[0]});$('iFecha').value='Sede Valdivia · '+Array.from(new Set(f)).join(' y ')+' · '+S.data.lugar}
     if(render)vista()}
   $('iRec').oninput=function(){$('iRec').dataset.tocado=1};
+  // ---------- inasistentes por carrera ----------
+  function ausentes(){var g={};S.data.rows.forEach(function(r){if(!r.a)(g[r.car]=g[r.car]||[]).push(r)});
+    Object.keys(g).forEach(function(k){g[k].sort(function(a,b){return String(a.n).localeCompare(String(b.n),'es')})});return g}
+  function totCar(k){return S.data.rows.filter(function(r){return r.car===k}).length}
+  // Devuelve una lista de páginas (HTML interior) para las carreras pedidas; porCarrera=true empieza cada carrera en página nueva
+  function paginasAus(cars,titulo,porCarrera,firmaHTML){var g=ausentes(),J=S.data.jornadas,CAP=33,pags=[],cur='',u=0,primera=true;
+    var cierra=function(){if(cur)pags.push(cur);cur='';u=0;primera=false};
+    var alto=function(r){return (String(r.asig||'').length>40||String(r.n||'').length>28||String(r.m||'').length>36)?1.8:1};
+    var tabla=function(filas,desde){return '<table class="aus"><colgroup><col style="width:6%"><col style="width:25%"><col style="width:31%"><col style="width:28%"><col style="width:10%"></colgroup><tr><th>N°</th><th>Nombre</th><th>Correo</th><th>Asignatura</th><th>Jornada</th></tr>'+filas.map(function(r,i){return '<tr><td>'+(desde+i+1)+'</td><td>'+esc(r.n)+'</td><td>'+esc(r.m)+'</td><td>'+esc(r.asig||'')+'</td><td>'+esc(J[r.j]?J[r.j].n:r.j)+'</td></tr>'}).join('')+'</table>'};
+    cur='<h2 style="margin-top:0">'+titulo+'</h2>';u=2;
+    if(!cars.length){cur+='<p>Todos los inscritos registraron su ingreso.</p>';cierra()}
+    cars.forEach(function(k,ci){var L=g[k]||[],i=0;
+      if(ci>0&&porCarrera){cierra()}
+      if(u+5>CAP)cierra();
+      cur+='<div class="ct" style="font-size:11pt;margin-top:'+(u?'4mm':'0')+'">'+esc(k)+'</div><p class="rs">'+L.length+' de '+totCar(k)+' inscritos no registraron ingreso.</p>';u+=3;
+      if(!L.length){cur+='<p>Sin inasistencias.</p>';u+=1;return}
+      while(i<L.length){var trozo=[],uu=u+1;while(i+trozo.length<L.length&&(uu+alto(L[i+trozo.length])<=CAP||!trozo.length)){uu+=alto(L[i+trozo.length]);trozo.push(L[i+trozo.length])}cur+=tabla(trozo,i);u=uu;i+=trozo.length;
+        if(i<L.length){cierra();cur='<div class="ct" style="font-size:11pt;margin-top:0">'+esc(k)+' (continuación)</div>';u=2}}});
+    if(firmaHTML){if(u+11>CAP)cierra();cur+=firmaHTML}
+    cierra();return pags}
+  function bloqueFirma(conCodigo){var d=S.data,p=d.perfil,ahora=new Date();
+    var firma=d.firma?'<img src="'+d.firma+'">':'<div style="height:24mm"></div>',timbre=d.timbre?'<div class="tb"><img src="'+d.timbre+'"></div>':'';
+    return '<div class="firma"><div class="f">'+firma+'<div class="nm"><b>'+esc(p.nombre)+'</b><br>'+esc(p.cargo)+'<br>'+esc(p.unidad)+'</div></div>'+timbre+'</div>'+
+      (conCodigo?'<div class="ver">Código de verificación: '+conCodigo+' · Generado el '+ahora.toLocaleDateString('es-CL')+' '+ahora.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+'</div>':'')}
+  function listaAusHTML(){var d=S.data,p=d.perfil,sel=$('aCar').value,g=ausentes();
+    var cars=sel?[sel]:Object.keys(g).sort();
+    var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
+    var pags=paginasAus(cars,'Estudiantes que no asistieron'+(sel?' — '+esc(sel):' por carrera'),!sel,bloqueFirma(codigo(calc('all'))));
+    return pags.map(function(x,i){return '<section class="pg">'+hd+x+'<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>'+(i+1)+' / '+pags.length+'</span></div></section>'}).join('')}
+  function llenarCarreras(){var g=ausentes(),s=$('aCar'),v=s.value;s.innerHTML='<option value="">Todas las carreras</option>'+Object.keys(g).sort().map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+g[k].length+')</option>'}).join('');s.value=v}
+  function imprimir(html,nombre){var pr=$('print');pr.innerHTML=html;var t0=document.title;document.title=nombre;var imgs=pr.querySelectorAll('img'),n=imgs.length,listo=function(){setTimeout(function(){window.print();setTimeout(function(){document.title=t0},500)},150)};
+    if(!n)return listo();var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)listo()}else i.onload=i.onerror=function(){if(++k===n)listo()}})}
   function informeHTML(){var d=S.data,c=calc('all'),J=d.jornadas,p=d.perfil,cod=codigo(c),ahora=new Date();
     var EX=function(k){return '<p class="ex">'+esc(explica(k,c,J))+'</p>'};
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
-    var ft=function(n){return '<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>'+n+' / 4</span></div>'};
+    var anx=$('iAnx').checked?paginasAus(Object.keys(ausentes()).sort(),'Anexo. Estudiantes que no asistieron, por carrera',false,null):[],T=4+anx.length;
+    var ft=function(n){return '<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>'+n+' / '+T+'</span></div>'};
     var car=Object.keys(c.car).sort().map(function(k,i){var v=c.car[k];return '<tr><td><i style="background:'+G.colCar(k,i)+'"></i>'+esc(k)+'</td><td>'+v[1]+'</td><td>'+v[0]+'</td><td><b>'+pct(v[0]/v[1])+'</b></td></tr>'}).join('');
     var jor=Object.keys(J).map(function(k){var v=c.jor[k]||[0,0];return '<tr><td>'+esc(J[k].n)+'</td><td>'+esc(J[k].d)+'</td><td>'+v[1]+'</td><td>'+v[0]+'</td><td><b>'+(v[1]?pct(v[0]/v[1]):'–')+'</b></td></tr>'}).join('');
     var rec=$('iRec').value.split('\n').map(function(x){return x.replace(/^[•\-\s]+/,'').trim()}).filter(Boolean);
@@ -552,7 +594,7 @@ var G = (function () {
     return ''+
     '<section class="pg cover"><img class="logo" src="'+IMG.ust+'"><h1>'+esc($('iTit').value)+'</h1><div class="s">'+esc($('iSub').value)+'<br>'+esc($('iSub2').value)+'</div>'+
       '<div class="m">'+esc($('iFecha').value)+'<br><br>Elaborado por: '+esc(p.nombre)+'<br>'+esc(p.cargo)+'</div>'+
-      '<div class="ft"><span>Generado automáticamente por el sistema de control de ingreso</span><span>1 / 4</span></div></section>'+
+      '<div class="ft"><span>Generado automáticamente por el sistema de control de ingreso</span><span>1 / '+T+'</span></div></section>'+
     '<section class="pg">'+hd+'<h2 style="margin-top:0">1. Resumen ejecutivo</h2>'+
       '<div class="kpis"><div><b>'+c.ins+'</b><span>Inscritos</span></div><div><b>'+c.asis+'</b><span>Asistentes</span></div><div><b>'+pct(c.pct)+'</b><span>Asistencia</span></div><div><b>'+c.rech+'</b><span>Intentos rechazados</span></div><div><b>'+c.noins.length+'</b><span>No inscritos anotados</span></div></div>'+
       '<table><tr><th>Carrera</th><th>Inscritos</th><th>Asistentes</th><th>% asistencia</th></tr>'+car+'</table>'+
@@ -566,13 +608,16 @@ var G = (function () {
       (rec.length?'<h2>8. Recomendaciones</h2><ul>'+rec.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'')+
       (com?'<p style="margin-top:3mm">'+esc(com).replace(/\n/g,'<br>')+'</p>':'')+
       '<div class="firma"><div class="f">'+firma+'<div class="nm"><b>'+esc(p.nombre)+'</b><br>'+esc(p.cargo)+'<br>'+esc(p.unidad)+'</div></div>'+timbre+'</div>'+
-      '<div class="ver">Código de verificación: '+cod+' · Generado el '+ahora.toLocaleDateString('es-CL')+' '+ahora.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+'</div>'+ft(4)+'</section>'}
+      '<div class="ver">Código de verificación: '+cod+' · Generado el '+ahora.toLocaleDateString('es-CL')+' '+ahora.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+'</div>'+ft(4)+'</section>'+anx.map(function(x,i){return '<section class="pg">'+hd+x+ft(5+i)+'</section>'}).join('')}
   function avisoFirma(){var d=S.data,a=$('iAviso');if(!d.firma||!d.timbre){a.innerHTML='Aún no registras '+(!d.firma&&!d.timbre?'tu firma ni tu timbre':!d.firma?'tu firma':'tu timbre')+'. Ve a <b>Mi firma y timbre</b> para que el informe salga firmado.';a.classList.remove('hidden')}else a.classList.add('hidden')}
   function vista(){avisoFirma();var v=$('vista');v.innerHTML=informeHTML();var w=v.clientWidth-32,esc2=Math.min(1,w/794);
     v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+esc2+')';p.style.marginBottom=(16-(1-esc2)*1123)+'px'})}
   $('bVista').onclick=vista;
-  $('bPdf').onclick=function(){var pr=$('print');pr.innerHTML=informeHTML();var imgs=pr.querySelectorAll('img'),n=imgs.length,listo=function(){setTimeout(function(){window.print()},150)};
-    if(!n)return listo();var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)listo()}else i.onload=i.onerror=function(){if(++k===n)listo()}})};
+  $('bPdf').onclick=function(){imprimir(informeHTML(),'Informe de asistencia')};
+  $('iAnx').onchange=vista;
+  function vistaAus(){var v=$('vista');v.innerHTML=listaAusHTML();var w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'});v.scrollIntoView({behavior:'smooth'})}
+  $('aVer').onclick=vistaAus;
+  $('aPdf').onclick=function(){var s=$('aCar').value;imprimir(listaAusHTML(),'Inasistentes'+(s?' - '+s:' por carrera'))};
   window.addEventListener('resize',function(){if(!$('v-inf').classList.contains('hidden'))vista()});
 
   // ---------- firma y timbre ----------

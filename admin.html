@@ -782,7 +782,7 @@ var G = (function () {
 
   // ---------- edición del informe ----------
   // Reacomoda el contenido en páginas A4 (sin huecos), renumera secciones y páginas
-  function repaginar(html){var box=document.createElement('div');box.style.cssText='position:absolute;left:-12000px;top:0;width:210mm';document.body.appendChild(box);box.innerHTML=html;
+  function repaginar(html,cls){var box=document.createElement('div');if(cls)box.className=cls;box.style.cssText='position:absolute;left:-12000px;top:0;width:210mm;padding:0;max-height:none;overflow:visible;background:none';document.body.appendChild(box);box.innerHTML=html;
     var cover=box.querySelector('.pg.cover'),hdT=null,ftL='',items=[];
     box.querySelectorAll('.pg').forEach(function(p){if(p.classList.contains('cover'))return;[].slice.call(p.children).forEach(function(ch){
       if(ch.classList.contains('hd')){if(!hdT)hdT=ch;return}if(ch.classList.contains('ft')){if(!ftL&&ch.firstElementChild)ftL=ch.firstElementChild.innerHTML;return}
@@ -798,17 +798,19 @@ var G = (function () {
     var cuerpo=function(){return [].slice.call(page.children).filter(function(c){return !c.classList.contains('hd')&&!c.classList.contains('ver')})};
     var cabe=function(){var c=cuerpo();if(!c.length)return true;c[0].style.marginTop='0';return c[c.length-1].getBoundingClientRect().bottom-page.getBoundingClientRect().top<=limit+1};
     nueva();
-    groups.forEach(function(gr){var vacia=!cuerpo().length;gr.forEach(function(e){page.appendChild(e)});if(cabe())return;
+    var colocar=function(gr){var vacia=!cuerpo().length;gr.forEach(function(e){page.appendChild(e)});if(cabe())return;
       var last=gr.filter(function(x){return x.tagName==='TABLE'}).pop();
       if(last){var head=last.rows[0]&&last.rows[0].querySelector('th')?last.rows[0]:null,min=head?2:1,resto=[];
         while(!cabe()&&last.rows.length>min){var r=last.rows[last.rows.length-1];resto.unshift(r);r.parentNode.removeChild(r)}
+        if(cabe()&&resto.length&&last.rows.length-min+1<3&&!vacia){resto.forEach(function(r){last.tBodies[last.tBodies.length-1].appendChild(r)});resto=[]}
         if(cabe()&&resto.length){var tit=null;for(var k=gr.indexOf(last)-1;k>=0;k--)if(gr[k].classList.contains('ct')){tit=gr[k];break}
           while(resto.length){nueva();if(tit){var tt=tit.cloneNode(true);tt.textContent=tt.textContent.replace(/\s*\(continuación\)\s*$/,'')+' (continuación)';page.appendChild(tt)}
             var nt=last.cloneNode(false),cg=last.querySelector('colgroup');if(cg)nt.appendChild(cg.cloneNode(true));var tb=document.createElement('tbody');nt.appendChild(tb);if(head)tb.appendChild(head.cloneNode(true));page.appendChild(nt);
             while(resto.length){var mv=resto.shift();tb.appendChild(mv);if(!cabe()&&tb.rows.length>min){tb.removeChild(mv);resto.unshift(mv);break}}}
           return}
         resto.forEach(function(r){last.tBodies[last.tBodies.length-1].appendChild(r)})}
-      if(vacia)return;gr.forEach(function(e){e.remove()});nueva();gr.forEach(function(e){page.appendChild(e)});cabe()});
+      if(vacia)return;gr.forEach(function(e){e.remove()});nueva();colocar(gr)};
+    groups.forEach(colocar);
     out=out.filter(function(p){return [].slice.call(p.children).some(function(c){return !c.classList.contains('hd')})});
     var T=out.length+(cover?1:0),n=0;
     out.forEach(function(p,i){var f=document.createElement('div');f.className='ft';f.innerHTML='<span>'+ftL+'</span><span>'+(i+1+(cover?1:0))+' / '+T+'</span>';p.appendChild(f);
@@ -844,7 +846,7 @@ var G = (function () {
     var del=S.inf.del;bloques(box).forEach(function(x){if(del.indexOf(x.sig)>=0)quitarGrupo(x.el)});
     box.querySelectorAll('.two').forEach(function(x){if(!x.children.length)x.remove()});
     box.querySelectorAll('[data-o]').forEach(function(el){var t=S.inf.txt[el.getAttribute('data-o')];if(t!=null)el.innerHTML=t});
-    var h=box.innerHTML;box.remove();return repaginar(h)}
+    var h=box.innerHTML;box.remove();return repaginar(h,'repwrap editando')}
   function editarPintar(){var v=$('vista'),sc=v.scrollTop,foco=document.activeElement&&document.activeElement.classList.contains('num')?[document.activeElement.dataset.tb,document.activeElement.dataset.k,document.activeElement.dataset.f]:null;
     var rp=construir();v.innerHTML=rp.html;
     bloques(v).forEach(function(x){x.el.classList.add('blk');x.el.setAttribute('data-sig',x.sig)});var qb=document.createElement('button');qb.type='button';qb.id='qBtn';qb.className='del';qb.textContent='✕ Quitar';v.appendChild(qb);

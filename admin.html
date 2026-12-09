@@ -62,6 +62,11 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .prev{border:2px dashed #9aa7aa;border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;background:#fff;padding:10px;color:#7d8a8d}
 .prev img{max-width:100%;max-height:200px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ebar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff7dc;border:1.5px solid #e2c15a;color:#5c4700;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:.92rem}
+#eEst{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;font-weight:500}
+.repwrap.editando [contenteditable]{outline:1px dashed rgba(11,74,63,.35);outline-offset:1px;border-radius:2px;cursor:text}
+.repwrap.editando [contenteditable]:hover{background:rgba(255,236,150,.35)}
+.repwrap.editando [contenteditable]:focus{outline:2px solid #0B4A3F;background:#fffbe8}
 .repwrap{background:#c9d1d3;border-radius:12px;padding:16px;overflow:auto;max-height:78vh}
 .repwrap .pg{transform-origin:top left;margin:0 auto 16px;box-shadow:0 2px 12px rgba(0,0,0,.18)}
 @media (max-width:900px){.app{flex-direction:column}nav{width:auto;height:auto;position:static;flex-direction:row;flex-wrap:wrap}nav .lg,nav .sp,nav .yo{display:none}.g2,.g2b{grid-template-columns:1fr}main{padding:16px}}
@@ -158,7 +163,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
     <!-- INFORME -->
     <section id="v-inf" class="hidden">
       <div class="top"><div><h1>Informe PDF</h1><div class="sub">Se arma con los datos actuales de la planilla, tu firma y tu timbre.</div></div>
-        <button class="btn" id="bPdf">⬇ Descargar PDF</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" id="bEdit">✏️ Editar informe</button><button class="btn" id="bPdf">⬇ Descargar PDF</button></div></div>
       <div class="msg err hidden" id="iAviso"></div>
       <div class="g2" style="grid-template-columns:340px 1fr">
         <div class="card"><h3>Contenido</h3>
@@ -172,7 +177,12 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
           <button class="btn s" style="width:100%;margin-top:12px" id="bVista">↻ Actualizar vista previa</button>
           <p class="nota">Al presionar «Descargar PDF» se abre la ventana de impresión: elige <b>Guardar como PDF</b> como destino.</p>
         </div>
-        <div class="repwrap" id="vista"></div>
+        <div style="min-width:0">
+          <div class="ebar hidden" id="eBar"><div><b>Modo edición.</b> Haz clic en cualquier texto del informe para cambiarlo, borrarlo o agregar líneas (Enter). Los gráficos se mantienen.</div>
+            <div style="display:flex;gap:8px"><button class="btn s" id="eCan">Cancelar</button><button class="btn" id="eFin">✔ Terminar</button></div></div>
+          <div class="msg ok hidden" id="eEst"></div>
+          <div class="repwrap" id="vista"></div>
+        </div>
       </div>
       <div class="card" style="margin-top:14px"><h3>Lista de inasistentes para enviar a cada carrera</h3>
         <p class="nota" style="margin-top:0">PDF aparte, firmado, con los estudiantes que no registraron ingreso. Si eliges «Todas», cada carrera empieza en una página nueva.</p>
@@ -610,10 +620,29 @@ var G = (function () {
       '<div class="firma"><div class="f">'+firma+'<div class="nm"><b>'+esc(p.nombre)+'</b><br>'+esc(p.cargo)+'<br>'+esc(p.unidad)+'</div></div>'+timbre+'</div>'+
       '<div class="ver">Código de verificación: '+cod+' · Generado el '+ahora.toLocaleDateString('es-CL')+' '+ahora.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+'</div>'+ft(4)+'</section>'+anx.map(function(x,i){return '<section class="pg">'+hd+x+ft(5+i)+'</section>'}).join('')}
   function avisoFirma(){var d=S.data,a=$('iAviso');if(!d.firma||!d.timbre){a.innerHTML='Aún no registras '+(!d.firma&&!d.timbre?'tu firma ni tu timbre':!d.firma?'tu firma':'tu timbre')+'. Ve a <b>Mi firma y timbre</b> para que el informe salga firmado.';a.classList.remove('hidden')}else a.classList.add('hidden')}
-  function vista(){avisoFirma();var v=$('vista');v.innerHTML=informeHTML();var w=v.clientWidth-32,esc2=Math.min(1,w/794);
+  // ---------- edición del informe ----------
+  S.edit=get('adm:infEd');S.editT=get('adm:infEdT');S.editando=false;
+  var EDITABLES='.pg h1,.pg h2,.pg .s,.pg .m,.pg p,.pg li,.pg .ct,.pg td,.pg th,.pg .nm,.pg .hd span,.pg .kpis b,.pg .kpis span';
+  function empacar(html){[['banner',IMG.banner],['ust',IMG.ust],['firma',S.data.firma],['timbre',S.data.timbre]].forEach(function(x){if(x[1])html=html.split(x[1]).join('{{IMG:'+x[0]+'}}')});return html}
+  function desempacar(html){return html.replace(/\{\{IMG:(\w+)\}\}/g,function(_,k){return k==='banner'?IMG.banner:k==='ust'?IMG.ust:(S.data[k]||'')})}
+  function informeFinal(){return S.edit?desempacar(S.edit):informeHTML()}
+  function estadoEdit(){var e=$('eEst');if(S.edit&&!S.editando){e.innerHTML='<span>Estás viendo <b>tu versión editada</b>'+(S.editT?' (guardada el '+esc(S.editT)+')':'')+'. Esto es lo que se exporta. Los campos de la izquierda ya no la cambian.</span><button class="btn s" id="eOrig">↺ Volver al informe original</button>';e.classList.remove('hidden');
+      $('eOrig').onclick=function(){if($('eOrig').dataset.ok!=='1'){$('eOrig').dataset.ok='1';$('eOrig').textContent='¿Seguro? Se pierden tus cambios — clic otra vez';return}
+        S.edit=null;S.editT=null;put('adm:infEd',null);put('adm:infEdT',null);vista()}}
+    else e.classList.add('hidden');
+    $('bEdit').classList.toggle('hidden',S.editando);$('eBar').classList.toggle('hidden',!S.editando);$('vista').classList.toggle('editando',S.editando)}
+  function escalar(){var v=$('vista'),w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'})}
+  function editar(){if(S.editando)return;if($('v-inf').classList.contains('hidden'))return;S.editando=true;vista();
+    $('vista').querySelectorAll(EDITABLES).forEach(function(el){if(!el.closest('svg')&&!el.closest('.ft')&&!el.closest('.ver'))el.setAttribute('contenteditable','true')});estadoEdit()}
+  function terminar(){if(!S.editando)return;var c=$('vista').cloneNode(true);
+    c.querySelectorAll('[contenteditable]').forEach(function(el){el.removeAttribute('contenteditable')});c.querySelectorAll('.pg').forEach(function(p){p.removeAttribute('style')});
+    S.edit=empacar(c.innerHTML);var f=new Date();S.editT=f.toLocaleDateString('es-CL')+' '+f.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});S.editando=false;
+    put('adm:infEd',S.edit);put('adm:infEdT',S.editT);if(get('adm:infEd')!==S.edit)S.editT+=' · solo en esta sesión: descarga el PDF antes de cerrar';vista()}
+  $('bEdit').onclick=editar;$('eFin').onclick=terminar;$('eCan').onclick=function(){S.editando=false;vista()};
+  function vista(){avisoFirma();var v=$('vista');if(S.editando&&v.querySelector('[contenteditable]'))return;v.innerHTML=S.edit?desempacar(S.edit):informeHTML();estadoEdit();var w=v.clientWidth-32,esc2=Math.min(1,w/794);
     v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+esc2+')';p.style.marginBottom=(16-(1-esc2)*1123)+'px'})}
   $('bVista').onclick=vista;
-  $('bPdf').onclick=function(){imprimir(informeHTML(),'Informe de asistencia')};
+  $('bPdf').onclick=function(){if(S.editando)terminar();imprimir(informeFinal(),'Informe de asistencia')};
   $('iAnx').onchange=vista;
   function vistaAus(){var v=$('vista');v.innerHTML=listaAusHTML();var w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'});v.scrollIntoView({behavior:'smooth'})}
   $('aVer').onclick=vistaAus;

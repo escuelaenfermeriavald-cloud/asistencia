@@ -62,7 +62,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .prev{border:2px dashed #9aa7aa;border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;background:#fff;padding:10px;color:#7d8a8d}
 .prev img{max-width:100%;max-height:200px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-#saludo{display:flex;gap:12px;align-items:flex-start;background:#eaf4f0;border:1.5px solid #0B4A3F;color:#0B4A3F;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:15px;font-weight:600;line-height:1.45}#saludo>span:first-child{font-size:22px}#saludo span:nth-child(2){flex:1}#saludo button{border:0;background:none;color:#0B4A3F;font-size:16px;cursor:pointer;padding:2px 6px}#saludo.hidden{display:none}
+#saludo{display:flex;gap:12px;align-items:flex-start;background:#eaf4f0;border:1.5px solid #0B4A3F;color:#0B4A3F;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:15px;font-weight:600;line-height:1.45}#saludo>span:first-child{font-size:22px}#saludo>span:nth-child(2){flex:1}#saludo button{border:0;background:none;color:#0B4A3F;font-size:16px;cursor:pointer;padding:2px 6px}#saludo.hidden{display:none}
 .ebar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff7dc;border:1.5px solid #e2c15a;color:#5c4700;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:.92rem}
 #eEst{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;font-weight:500}
 .equit{flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.85rem}.equit:empty{display:none}
@@ -543,22 +543,22 @@ var G = (function () {
   window.A11Y_SALUDO=1;
   function textoSaludo(){var d=S.data,ahora=new Date(),h=ahora.getHours(),J=d.jornadas,nom=String(d.perfil.nombre||'');
     var quien=/viviana/i.test(nom)?'Viviana':(nom.split(/\s+/)[0]||'');
-    var s=(h>=5&&h<12?'Buenos días':h>=12&&h<20?'Buenas tardes':'Buenas noches')+(quien?', '+quien:'')+'.';
-    var c=calc('all'),ks=Object.keys(J),hoy=ahora.toDateString(),hora=function(x){return new Date(x).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})};
+    var dia=h>=5&&h<12,tarde=h>=12&&h<20;
+    var voz=(dia?'Buenos días':tarde?'Buenas tardes':'Buenas noches')+(quien?', '+quien:'')+'. Panel en línea y datos sincronizados. '+(dia?'Cuando usted diga, comenzamos.':tarde?'A su disposición.':'Me permito recordarle que también es importante descansar.');
+    var c=calc('all'),ks=Object.keys(J),hoy=ahora.toDateString(),hora=function(x){return new Date(x).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})},info='';
     var curso=ks.filter(function(k){return J[k].ini&&new Date(J[k].ini)<=ahora&&ahora<=new Date(J[k].fin)})[0];
     var hoyK=ks.filter(function(k){return J[k].ini&&new Date(J[k].ini).toDateString()===hoy&&new Date(J[k].ini)>ahora})[0];
     var prox=ks.filter(function(k){return J[k].ini&&new Date(J[k].ini)>ahora}).sort(function(a,b){return new Date(J[a].ini)-new Date(J[b].ini)})[0];
-    if(curso){var v=c.jor[curso]||[0,0];s+=' La '+J[curso].n+' está en curso: ya ingresaron '+v[0]+' de '+v[1]+' inscritos.'}
-    else if(hoyK)s+=' Hoy tienes la '+J[hoyK].n+', a las '+hora(J[hoyK].ini)+'.';
-    else if(prox&&new Date(J[prox].ini)-ahora<14*864e5)s+=' La próxima es la '+J[prox].n+': '+J[prox].d+'.';
-    else if(c.ins)s+=' Tu actividad cerró con '+c.asis+' de '+c.ins+' asistentes, un '+pct(c.pct).replace('%',' %')+'.';
-    if(!d.firma||!d.timbre)s+=' Recuerda registrar tu firma y tu timbre para el informe.';
-    var cierre=h>=22||h<5?['Ya es tarde: no olvides descansar.','Buen trabajo hoy; mañana seguimos.']:h<12?['Que tengas una excelente mañana.','Todo listo para comenzar el día.']:['Que tengas una muy buena tarde.','Gracias por todo tu trabajo con la comunidad.'];
-    return s+' '+cierre[ahora.getDate()%cierre.length]}
+    if(curso){var v=c.jor[curso]||[0,0];info+='La '+J[curso].n+' está en curso: ya ingresaron '+v[0]+' de '+v[1]+' inscritos. '}
+    else if(hoyK)info+='Hoy tienes la '+J[hoyK].n+', a las '+hora(J[hoyK].ini)+'. ';
+    else if(prox&&new Date(J[prox].ini)-ahora<14*864e5)info+='La próxima es la '+J[prox].n+': '+J[prox].d+'. ';
+    else if(c.ins)info+='Tu actividad cerró con '+c.asis+' de '+c.ins+' asistentes, un '+pct(c.pct).replace('%',' %')+'. ';
+    if(!d.firma||!d.timbre)info+='Recuerda registrar tu firma y tu timbre para el informe.';
+    return {voz:voz,info:info.trim()}}
   function saludar(){if(sget('adm:saludo'))return;sput('adm:saludo','1');var t=textoSaludo(),b=$('saludo');
-    b.innerHTML='<span aria-hidden="true">👋</span><span>'+esc(t)+'</span><button type="button" aria-label="Cerrar saludo">✕</button>';b.classList.remove('hidden');
+    b.innerHTML='<span aria-hidden="true">👋</span><span><b>'+esc(t.voz)+'</b>'+(t.info?'<br><span style="font-weight:500">'+esc(t.info)+'</span>':'')+'</span><button type="button" aria-label="Cerrar saludo">✕</button>';b.classList.remove('hidden');
     b.querySelector('button').onclick=function(){b.classList.add('hidden')};setTimeout(function(){b.classList.add('hidden')},15000);
-    if(window.a11y)window.a11y.saludar(t)}
+    if(window.a11y)window.a11y.saludar(t.voz,true)}
   $('bSalir').onclick=salir;
   if(S.d&&sget('adm:ka')){S.ka=sget('adm:ka');cargar(false)}
 
@@ -1228,11 +1228,11 @@ var G = (function () {
   var sint = window.speechSynthesis, vozEs = null;
   function elegirVoz() { if (!sint) return; var vs = sint.getVoices(); vozEs = vs.filter(function (v) { return /^es[-_]CL/i.test(v.lang); })[0] || vs.filter(function (v) { return /^es[-_](419|US|MX|AR)/i.test(v.lang); })[0] || vs.filter(function (v) { return /^es/i.test(v.lang); })[0] || null; }
   if (sint) { elegirVoz(); sint.onvoiceschanged = elegirVoz; }
-  function hablar(txt, cortar) {
+  function hablar(txt, cortar, voz) {
     if (!sint) { alertaSinVoz(); return; } if (cortar !== false) sint.cancel();
     txt = String(txt || '').replace(/[✕✔↶▶■♿▦📊📄✍️📁🖼️👥📋✉️]/gu, ' ').replace(/\s+/g, ' ').trim(); if (!txt) return;
     var hayEs = !!vozEs; var partes = txt.match(/[^.!?;\n]{1,220}[.!?;\n]?/g) || [txt];
-    partes.forEach(function (p) { var u = new SpeechSynthesisUtterance(p.trim()); u.lang = vozEs ? vozEs.lang : 'es-CL'; if (vozEs) u.voice = vozEs; u.rate = st.vel; sint.speak(u); });
+    partes.forEach(function (p) { var u = new SpeechSynthesisUtterance(p.trim()), v = voz || vozEs; u.lang = v ? v.lang : 'es-CL'; if (v) u.voice = v; u.rate = voz ? Math.min(st.vel, .95) : st.vel; sint.speak(u); });
   }
   function alertaSinVoz() { var m = document.createElement('small'); m.textContent = 'Este navegador no permite la lectura en voz alta. Prueba con Chrome o Safari.'; pan.appendChild(m); }
   function textoPantalla() {
@@ -1280,10 +1280,17 @@ var G = (function () {
   function moverRegla(y) { if (st.regla) regla.style.top = Math.max(0, y - regla.offsetHeight / 2) + 'px'; }
   document.addEventListener('mousemove', function (e) { moverRegla(e.clientY); }, { passive: true });
   document.addEventListener('touchmove', function (e) { if (e.touches[0]) moverRegla(e.touches[0].clientY - 40); }, { passive: true });
+  // Voz femenina en español (por nombre conocido de voces de Windows, Mac, Android y Chrome)
+  function vozFemenina() { if (!sint) return null; var vs = sint.getVoices().filter(function (v) { return /^es/i.test(v.lang); }); if (!vs.length) return null;
+    var F = /paulina|m[oó]nica|helena|laura|sabina|elvira|dalia|camila|paloma|luc[ií]a|esperanza|francisca|catalina|valentina|marisol|ximena|soledad|isabela|elena|female|mujer|google espa/i,
+      M = /jorge|diego|pablo|ra[uú]l|[aá]lvaro|juan|carlos|enrique|andr[eé]s|tom[aá]s|gonzalo|lorenzo|alonso|jorge|male|hombre/i;
+    var pref = function (L) { return L.filter(function (v) { return /^es[-_]CL/i.test(v.lang); })[0] || L.filter(function (v) { return /^es[-_](419|US|MX|AR|CO)/i.test(v.lang); })[0] || L[0]; };
+    var f = vs.filter(function (v) { return F.test(v.name) && !M.test(v.name); }); if (f.length) return pref(f);
+    var n = vs.filter(function (v) { return !M.test(v.name); }); return n.length ? pref(n) : pref(vs); }
   // API para las páginas: hablar y saludar (el saludo espera el primer toque si el navegador aún no permite sonido)
-  window.a11y = { hablar: hablar, opciones: st, saludar: function (txt) { if (!st.saludo || !sint) return;
-    var ua = navigator.userActivation; if (ua && !ua.hasBeenActive) { var una = function () { document.removeEventListener('pointerdown', una, true); document.removeEventListener('keydown', una, true); setTimeout(function () { hablar(txt); }, 150); }; document.addEventListener('pointerdown', una, true); document.addEventListener('keydown', una, true); }
-    else hablar(txt); } };
+  window.a11y = { hablar: hablar, opciones: st, saludar: function (txt, fem) { if (!st.saludo || !sint) return; var di = function () { hablar(txt, true, fem ? vozFemenina() : null); };
+    var ua = navigator.userActivation; if (ua && !ua.hasBeenActive) { var una = function () { document.removeEventListener('pointerdown', una, true); document.removeEventListener('keydown', una, true); setTimeout(di, 150); }; document.addEventListener('pointerdown', una, true); document.addEventListener('keydown', una, true); }
+    else if (!sint.getVoices().length) { var hecho = false, una2 = function () { if (hecho) return; hecho = true; di(); }; sint.addEventListener('voiceschanged', una2, { once: true }); setTimeout(una2, 1500); } else di(); } };
   // Si la página tiene un lugar reservado (#a11yDock) y se ve, el botón va ahí; si no, flota en la esquina
   function ubicar() { var d = document.getElementById('a11yDock'), on = d && d.offsetParent !== null && getComputedStyle(d).display !== 'none';
     if (on && root.parentNode !== d) { d.appendChild(root); root.classList.add('dock'); } else if (!on && (root.parentNode !== document.body || root.classList.contains('dock'))) { document.body.appendChild(root); root.classList.remove('dock'); } }

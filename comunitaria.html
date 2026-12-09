@@ -2710,11 +2710,11 @@ var qrcode = function() {
   var sint = window.speechSynthesis, vozEs = null;
   function elegirVoz() { if (!sint) return; var vs = sint.getVoices(); vozEs = vs.filter(function (v) { return /^es[-_]CL/i.test(v.lang); })[0] || vs.filter(function (v) { return /^es[-_](419|US|MX|AR)/i.test(v.lang); })[0] || vs.filter(function (v) { return /^es/i.test(v.lang); })[0] || null; }
   if (sint) { elegirVoz(); sint.onvoiceschanged = elegirVoz; }
-  function hablar(txt, cortar) {
+  function hablar(txt, cortar, voz) {
     if (!sint) { alertaSinVoz(); return; } if (cortar !== false) sint.cancel();
     txt = String(txt || '').replace(/[✕✔↶▶■♿▦📊📄✍️📁🖼️👥📋✉️]/gu, ' ').replace(/\s+/g, ' ').trim(); if (!txt) return;
     var hayEs = !!vozEs; var partes = txt.match(/[^.!?;\n]{1,220}[.!?;\n]?/g) || [txt];
-    partes.forEach(function (p) { var u = new SpeechSynthesisUtterance(p.trim()); u.lang = vozEs ? vozEs.lang : 'es-CL'; if (vozEs) u.voice = vozEs; u.rate = st.vel; sint.speak(u); });
+    partes.forEach(function (p) { var u = new SpeechSynthesisUtterance(p.trim()), v = voz || vozEs; u.lang = v ? v.lang : 'es-CL'; if (v) u.voice = v; u.rate = voz ? Math.min(st.vel, .95) : st.vel; sint.speak(u); });
   }
   function alertaSinVoz() { var m = document.createElement('small'); m.textContent = 'Este navegador no permite la lectura en voz alta. Prueba con Chrome o Safari.'; pan.appendChild(m); }
   function textoPantalla() {
@@ -2762,10 +2762,17 @@ var qrcode = function() {
   function moverRegla(y) { if (st.regla) regla.style.top = Math.max(0, y - regla.offsetHeight / 2) + 'px'; }
   document.addEventListener('mousemove', function (e) { moverRegla(e.clientY); }, { passive: true });
   document.addEventListener('touchmove', function (e) { if (e.touches[0]) moverRegla(e.touches[0].clientY - 40); }, { passive: true });
+  // Voz femenina en español (por nombre conocido de voces de Windows, Mac, Android y Chrome)
+  function vozFemenina() { if (!sint) return null; var vs = sint.getVoices().filter(function (v) { return /^es/i.test(v.lang); }); if (!vs.length) return null;
+    var F = /paulina|m[oó]nica|helena|laura|sabina|elvira|dalia|camila|paloma|luc[ií]a|esperanza|francisca|catalina|valentina|marisol|ximena|soledad|isabela|elena|female|mujer|google espa/i,
+      M = /jorge|diego|pablo|ra[uú]l|[aá]lvaro|juan|carlos|enrique|andr[eé]s|tom[aá]s|gonzalo|lorenzo|alonso|jorge|male|hombre/i;
+    var pref = function (L) { return L.filter(function (v) { return /^es[-_]CL/i.test(v.lang); })[0] || L.filter(function (v) { return /^es[-_](419|US|MX|AR|CO)/i.test(v.lang); })[0] || L[0]; };
+    var f = vs.filter(function (v) { return F.test(v.name) && !M.test(v.name); }); if (f.length) return pref(f);
+    var n = vs.filter(function (v) { return !M.test(v.name); }); return n.length ? pref(n) : pref(vs); }
   // API para las páginas: hablar y saludar (el saludo espera el primer toque si el navegador aún no permite sonido)
-  window.a11y = { hablar: hablar, opciones: st, saludar: function (txt) { if (!st.saludo || !sint) return;
-    var ua = navigator.userActivation; if (ua && !ua.hasBeenActive) { var una = function () { document.removeEventListener('pointerdown', una, true); document.removeEventListener('keydown', una, true); setTimeout(function () { hablar(txt); }, 150); }; document.addEventListener('pointerdown', una, true); document.addEventListener('keydown', una, true); }
-    else hablar(txt); } };
+  window.a11y = { hablar: hablar, opciones: st, saludar: function (txt, fem) { if (!st.saludo || !sint) return; var di = function () { hablar(txt, true, fem ? vozFemenina() : null); };
+    var ua = navigator.userActivation; if (ua && !ua.hasBeenActive) { var una = function () { document.removeEventListener('pointerdown', una, true); document.removeEventListener('keydown', una, true); setTimeout(di, 150); }; document.addEventListener('pointerdown', una, true); document.addEventListener('keydown', una, true); }
+    else if (!sint.getVoices().length) { var hecho = false, una2 = function () { if (hecho) return; hecho = true; di(); }; sint.addEventListener('voiceschanged', una2, { once: true }); setTimeout(una2, 1500); } else di(); } };
   // Si la página tiene un lugar reservado (#a11yDock) y se ve, el botón va ahí; si no, flota en la esquina
   function ubicar() { var d = document.getElementById('a11yDock'), on = d && d.offsetParent !== null && getComputedStyle(d).display !== 'none';
     if (on && root.parentNode !== d) { d.appendChild(root); root.classList.add('dock'); } else if (!on && (root.parentNode !== document.body || root.classList.contains('dock'))) { document.body.appendChild(root); root.classList.remove('dock'); } }

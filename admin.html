@@ -113,6 +113,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .pg .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:3mm;margin:3mm 0}
 .pg .kpis div{border:.6pt solid #d7e0e1;border-radius:3mm;padding:2.5mm;text-align:center}.pg .kpis b{display:block;font-size:16pt;color:#0B4A3F}.pg .kpis span{font-size:7.5pt;color:#5d6b6e}
 .pg .two{display:grid;grid-template-columns:1fr 1fr;gap:5mm}
+.pg .two>:only-child{grid-column:1/-1}.pg .two>:only-child svg{display:block;width:auto;max-width:100%;max-height:88mm;margin:0 auto}
 .pg table{border-collapse:collapse;width:100%;font-size:9pt}.pg td,.pg th{padding:1.4mm 2mm;border-bottom:.5pt solid #e3e8e9;text-align:left}.pg th{color:#5d6b6e;font-weight:600;font-size:8pt}
 .pg td i{display:inline-block;width:3mm;height:3mm;border-radius:1mm;margin-right:2mm;vertical-align:-.3mm}
 .pg .ct{font-size:9.5pt;font-weight:700;margin:2mm 0 1mm}
@@ -464,7 +465,7 @@ var G = (function () {
   // Gráficos alternativos genéricos. d={cats:[], series:[{n,c,v:[]}], fmt:'%'|'n', catCol:[], parts:[[a,i]]}
   var TIPOS = { hbar: 'Barras horizontales', col: 'Columnas', apil: 'Barras apiladas', linea: 'Líneas', punto: 'Puntos', dona: 'Anillo', icon: 'Pictograma', tabla: 'Tabla de colores' };
   function alt(d, tipo) {
-    var W = 720, S = d.series, C = d.cats, multi = S.length > 1, out = '', H;
+    var W = d.W || 720, S = d.series, C = d.cats, multi = S.length > 1, out = '', H;
     if (!C.length) return vacio(W, 200);
     var fv = function (v) { return d.fmt === '%' ? Math.round(v * 100) + '%' : String(Math.round(v)); };
     var max = d.fmt === '%' ? 1 : Math.max(1, Math.max.apply(null, [].concat.apply([], S.map(function (s) { return s.v; }))));
@@ -736,7 +737,9 @@ var G = (function () {
     if(k==='pareto'){var cz=Object.keys(c.causas).sort(function(a,b){return c.causas[b]-c.causas[a]});return {cats:cz,fmt:'n',catCol:cz.map(function(x,i){return i?'#9aa7aa':'#b5543c'}),series:[{n:'Intentos',c:'#b5543c',v:cz.map(function(x){return c.causas[x]})}]}}
     if(k==='sup'){var tt={};Object.keys(c.sup).forEach(function(s){tt[s]=0;for(var j in c.sup[s])tt[s]+=c.sup[s][j]});var ss=Object.keys(tt).sort(function(a,b){return tt[b]-tt[a]});return {cats:ss,fmt:'n',series:Js.map(function(j){return {n:J[j].n,c:G.JC[j]||'#555',v:ss.map(function(s){return c.sup[s][j]||0})}})}}}
   function grafOrig(k,c,J){return k==='sankey'?G.sankey(c.rows):k==='heat'?G.heatmap(c.lleg,J):k==='ecdf'?G.ecdf(c.lleg,J):k==='ic'?G.barrasIC(c.rows,J):k==='pchart'?G.pchart(c.rows).svg:k==='pareto'?G.pareto(c.causas):G.supervisores(c.sup,J)}
-  function grafSvg(k,c,J,tipo){return !tipo||tipo==='orig'?grafOrig(k,c,J):G.alt(datosGraf(k,c,J),tipo)}
+  // Los gráficos que van en media columna (ECDF, IC, rechazos, supervisores) se dibujan más angostos para que la letra no quede chica
+  var MEDIA={ecdf:1,ic:1,pareto:1,sup:1};
+  function grafSvg(k,c,J,tipo,ancho){if(!tipo||tipo==='orig')return grafOrig(k,c,J);var d=datosGraf(k,c,J);if(MEDIA[k]&&!ancho)d.W=480;return G.alt(d,tipo)}
   function explicaT(k,c,J,tipo){if(!tipo||tipo==='orig')return explica(k,c,J);
     var D={hbar:'Cada barra horizontal muestra ',col:'Cada columna muestra ',apil:'Las barras apiladas muestran ',linea:'Las líneas muestran ',punto:'Cada punto marca ',dona:'El anillo muestra cómo se reparte el total: ',icon:'Cada fila tiene 10 círculos; cada círculo pintado equivale a un 10 % de ',tabla:'La tabla de colores muestra (más oscuro = valor más alto) '};
     var d=(k==='sankey'&&tipo==='apil')?'Cada barra se divide en quienes asistieron (color) y quienes no (gris), por carrera':(k==='sankey'&&tipo==='dona')?'El anillo muestra cómo se reparten los asistentes entre las carreras':D[tipo]+MED[k];
@@ -1217,8 +1220,8 @@ var G = (function () {
       if(z.k==='sankey')return imgSl('Flujo de asistencia',grafSvg('sankey',c,S.data.jornadas,dT('sankey')),explicaT('sankey',c,S.data.jornadas,dT('sankey')));
       if(z.k==='llegadas')return imgSl('Llegadas por bloque de 5 minutos',grafSvg('heat',c,z.J,dT('heat')),explicaT('heat',c,z.J,dT('heat')));
       if(z.k==='pchart')return imgSl(dT('pchart')?'Asistencia por asignatura':'Control estadístico por asignatura',grafSvg('pchart',c,S.data.jornadas,dT('pchart')),explicaT('pchart',c,S.data.jornadas,dT('pchart')));
-      if(z.k==='pareto')return imgSl('Intentos rechazados en la entrada',grafSvg('pareto',c,S.data.jornadas,dT('pareto')),explicaT('pareto',c,S.data.jornadas,dT('pareto')));
-      if(z.k==='sup')return imgSl('Trazabilidad: ingresos por supervisor',grafSvg('sup',c,z.J,dT('sup')),explicaT('sup',c,z.J,dT('sup')));
+      if(z.k==='pareto')return imgSl('Intentos rechazados en la entrada',grafSvg('pareto',c,S.data.jornadas,dT('pareto'),1),explicaT('pareto',c,S.data.jornadas,dT('pareto')));
+      if(z.k==='sup')return imgSl('Trazabilidad: ingresos por supervisor',grafSvg('sup',c,z.J,dT('sup'),1),explicaT('sup',c,z.J,dT('sup')));
       if(z.k==='hallazgos'){tituloSl(sl,'Hallazgos y recomendaciones');var hs=hallazgos(c).slice(0,5).map(sinTags),rec=$('iRec').value.split('\n').map(function(x){return x.replace(/^[•\-\s]+/,'').trim()}).filter(Boolean).slice(0,3);
         sl.addText(hs.map(function(t){return {text:t,options:{bullet:true,breakLine:true}}}),{x:.6,y:1.4,w:7.4,h:5.3,fontSize:15,color:INK,fontFace:'Arial',valign:'top',paraSpaceAfter:8});
         sl.addShape(pp.ShapeType.roundRect,{x:8.3,y:1.4,w:4.5,h:5.3,rectRadius:.12,fill:{color:'EAF1EC'},line:{color:'EAF1EC'}});

@@ -64,6 +64,10 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .ebar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff7dc;border:1.5px solid #e2c15a;color:#5c4700;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:.92rem}
 #eEst{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;font-weight:500}
+.repwrap.editando .blk{position:relative}
+.repwrap.editando .blk:hover{box-shadow:0 0 0 1.5px #c0392b;border-radius:3px}
+.repwrap .del{display:none;position:absolute;top:-9px;right:-6px;z-index:5;background:#c0392b;color:#fff;border:0;border-radius:6px;padding:3px 8px;font:600 11px/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.repwrap.editando .blk:hover>.del{display:block}
 .repwrap.editando [contenteditable]{outline:1px dashed rgba(11,74,63,.35);outline-offset:1px;border-radius:2px;cursor:text}
 .repwrap.editando [contenteditable]:hover{background:rgba(255,236,150,.35)}
 .repwrap.editando [contenteditable]:focus{outline:2px solid #0B4A3F;background:#fffbe8}
@@ -178,8 +182,8 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
           <p class="nota">Al presionar «Descargar PDF» se abre la ventana de impresión: elige <b>Guardar como PDF</b> como destino.</p>
         </div>
         <div style="min-width:0">
-          <div class="ebar hidden" id="eBar"><div><b>Modo edición.</b> Haz clic en cualquier texto del informe para cambiarlo, borrarlo o agregar líneas (Enter). Los gráficos se mantienen.</div>
-            <div style="display:flex;gap:8px"><button class="btn s" id="eCan">Cancelar</button><button class="btn" id="eFin">✔ Terminar</button></div></div>
+          <div class="ebar hidden" id="eBar"><div><b>Modo edición.</b> Haz clic en cualquier texto para cambiarlo o agregar líneas (Enter). Pasa el mouse sobre un gráfico, tabla o párrafo y aprieta <b>✕ Quitar</b> para eliminarlo. Al terminar, las páginas se reacomodan solas.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" id="eDes" disabled>↶ Deshacer</button><button class="btn s" id="eCan">Cancelar</button><button class="btn s" id="eFin">✔ Terminar</button><button class="btn" id="eFinPdf">✔ Terminar y descargar PDF</button></div></div>
           <div class="msg ok hidden" id="eEst"></div>
           <div class="repwrap" id="vista"></div>
         </div>
@@ -621,24 +625,73 @@ var G = (function () {
       '<div class="ver">Código de verificación: '+cod+' · Generado el '+ahora.toLocaleDateString('es-CL')+' '+ahora.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+'</div>'+ft(4)+'</section>'+anx.map(function(x,i){return '<section class="pg">'+hd+x+ft(5+i)+'</section>'}).join('')}
   function avisoFirma(){var d=S.data,a=$('iAviso');if(!d.firma||!d.timbre){a.innerHTML='Aún no registras '+(!d.firma&&!d.timbre?'tu firma ni tu timbre':!d.firma?'tu firma':'tu timbre')+'. Ve a <b>Mi firma y timbre</b> para que el informe salga firmado.';a.classList.remove('hidden')}else a.classList.add('hidden')}
   // ---------- edición del informe ----------
-  S.edit=get('adm:infEd');S.editT=get('adm:infEdT');S.editando=false;
+  S.edit=get('adm:infEd');S.editT=get('adm:infEdT');S.editN=+get('adm:infEdN')||0;S.editando=false;
   var EDITABLES='.pg h1,.pg h2,.pg .s,.pg .m,.pg p,.pg li,.pg .ct,.pg td,.pg th,.pg .nm,.pg .hd span,.pg .kpis b,.pg .kpis span';
   function empacar(html){[['banner',IMG.banner],['ust',IMG.ust],['firma',S.data.firma],['timbre',S.data.timbre]].forEach(function(x){if(x[1])html=html.split(x[1]).join('{{IMG:'+x[0]+'}}')});return html}
   function desempacar(html){return html.replace(/\{\{IMG:(\w+)\}\}/g,function(_,k){return k==='banner'?IMG.banner:k==='ust'?IMG.ust:(S.data[k]||'')})}
   function informeFinal(){return S.edit?desempacar(S.edit):informeHTML()}
-  function estadoEdit(){var e=$('eEst');if(S.edit&&!S.editando){e.innerHTML='<span>Estás viendo <b>tu versión editada</b>'+(S.editT?' (guardada el '+esc(S.editT)+')':'')+'. Esto es lo que se exporta. Los campos de la izquierda ya no la cambian.</span><button class="btn s" id="eOrig">↺ Volver al informe original</button>';e.classList.remove('hidden');
+  function estadoEdit(){var e=$('eEst');if(S.edit&&!S.editando){e.innerHTML='<span>Estás viendo <b>tu versión editada</b>'+(S.editT?' (guardada el '+esc(S.editT)+')':'')+(S.editN?', ajustada a '+S.editN+' páginas':'')+'. Esto es lo que se exporta. Los campos de la izquierda ya no la cambian.</span><button class="btn s" id="eOrig">↺ Volver al informe original</button>';e.classList.remove('hidden');
       $('eOrig').onclick=function(){if($('eOrig').dataset.ok!=='1'){$('eOrig').dataset.ok='1';$('eOrig').textContent='¿Seguro? Se pierden tus cambios — clic otra vez';return}
-        S.edit=null;S.editT=null;put('adm:infEd',null);put('adm:infEdT',null);vista()}}
+        S.edit=null;S.editT=null;S.editN=0;put('adm:infEdN',null);put('adm:infEd',null);put('adm:infEdT',null);vista()}}
     else e.classList.add('hidden');
     $('bEdit').classList.toggle('hidden',S.editando);$('eBar').classList.toggle('hidden',!S.editando);$('vista').classList.toggle('editando',S.editando)}
   function escalar(){var v=$('vista'),w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'})}
   function editar(){if(S.editando)return;if($('v-inf').classList.contains('hidden'))return;S.editando=true;vista();
-    $('vista').querySelectorAll(EDITABLES).forEach(function(el){if(!el.closest('svg')&&!el.closest('.ft')&&!el.closest('.ver'))el.setAttribute('contenteditable','true')});estadoEdit()}
+    $('vista').querySelectorAll(EDITABLES).forEach(function(el){if(!el.closest('svg')&&!el.closest('.ft')&&!el.closest('.ver'))el.setAttribute('contenteditable','true')});
+    S.undo=[];$('eDes').disabled=true;
+    $('vista').querySelectorAll('.pg:not(.cover)').forEach(function(pg){
+      [].slice.call(pg.children).forEach(function(ch){if(ch.tagName.toLowerCase()==='svg'){var w=document.createElement('div');w.className='chartw';pg.insertBefore(w,ch);w.appendChild(ch)}});
+      var bl=[];[].slice.call(pg.children).forEach(function(ch){if(ch.classList.contains('hd')||ch.classList.contains('ft')||ch.classList.contains('ver'))return;if(ch.classList.contains('two'))[].slice.call(ch.children).forEach(function(x){bl.push(x)});else bl.push(ch)});
+      bl.forEach(function(b){b.classList.add('blk');var d=document.createElement('button');d.type='button';d.className='del';d.contentEditable='false';d.textContent='✕ Quitar';d.onclick=function(e){e.preventDefault();quitar(b)};b.appendChild(d)})});
+    estadoEdit()}
+  // Quita un bloque; si es un gráfico, se lleva también su título y su explicación
+  function quitar(b){var grupo=[b];
+    if(b.classList.contains('chartw')){var p=b.previousElementSibling;while(p&&(/^H2$/.test(p.tagName)||p.classList.contains('ct'))&&!p.classList.contains('chartw')){grupo.unshift(p);p=p.previousElementSibling}
+      var n=b.nextElementSibling;if(n&&n.classList.contains('ex'))grupo.push(n)}
+    S.undo.push(grupo.map(function(x){return {n:x,p:x.parentNode,nx:x.nextSibling}}));grupo.forEach(function(x){x.remove()});$('eDes').disabled=false}
+  function deshacer(){var a=S.undo.pop();if(a)a.slice().reverse().forEach(function(o){o.p.insertBefore(o.n,o.nx&&o.nx.parentNode===o.p?o.nx:null)});$('eDes').disabled=!S.undo.length}
+  // Reacomoda el contenido en páginas A4 (sin huecos), renumera secciones y páginas
+  function repaginar(html){var box=document.createElement('div');box.style.cssText='position:absolute;left:-12000px;top:0;width:210mm';document.body.appendChild(box);box.innerHTML=html;
+    var cover=box.querySelector('.pg.cover'),hdT=null,ftL='',items=[];
+    box.querySelectorAll('.pg').forEach(function(p){if(p.classList.contains('cover'))return;[].slice.call(p.children).forEach(function(ch){
+      if(ch.classList.contains('hd')){if(!hdT)hdT=ch;return}if(ch.classList.contains('ft')){if(!ftL&&ch.firstElementChild)ftL=ch.firstElementChild.innerHTML;return}
+      if(ch.classList.contains('two')&&!ch.children.length)return;ch.style.marginTop='';items.push(ch)})});
+    var it=[];for(var i=0;i<items.length;i++){var e=items[i],prev=it[it.length-1];
+      if(e.classList.contains('ct')&&/\(continuación\)\s*$/.test(e.textContent)&&items[i+1]&&items[i+1].tagName==='TABLE'&&prev&&prev.tagName==='TABLE'){
+        var tb=prev.tBodies[prev.tBodies.length-1];[].slice.call(items[i+1].rows).forEach(function(r){if(!r.querySelector('th'))tb.appendChild(r)});i++;continue}
+      it.push(e)}
+    var cab=function(e){return /^H[12]$/.test(e.tagName)||e.classList.contains('ct')||e.classList.contains('rs')};
+    var groups=[],g=[];it.forEach(function(e){if((e.classList.contains('ex')||e.classList.contains('ver'))&&!g.length&&groups.length){groups[groups.length-1].push(e);return}g.push(e);if(!cab(e)){groups.push(g);g=[]}});if(g.length)groups.push(g);
+    var out=[],page,limit;
+    var nueva=function(){page=document.createElement('section');page.className='pg';if(hdT)page.appendChild(hdT.cloneNode(true));box.appendChild(page);out.push(page);limit=page.clientHeight-parseFloat(getComputedStyle(page).paddingBottom)};
+    var cuerpo=function(){return [].slice.call(page.children).filter(function(c){return !c.classList.contains('hd')&&!c.classList.contains('ver')})};
+    var cabe=function(){var c=cuerpo();if(!c.length)return true;c[0].style.marginTop='0';return c[c.length-1].getBoundingClientRect().bottom-page.getBoundingClientRect().top<=limit+1};
+    nueva();
+    groups.forEach(function(gr){var vacia=!cuerpo().length;gr.forEach(function(e){page.appendChild(e)});if(cabe())return;
+      var last=gr.filter(function(x){return x.tagName==='TABLE'}).pop();
+      if(last){var head=last.rows[0]&&last.rows[0].querySelector('th')?last.rows[0]:null,min=head?2:1,resto=[];
+        while(!cabe()&&last.rows.length>min){var r=last.rows[last.rows.length-1];resto.unshift(r);r.parentNode.removeChild(r)}
+        if(cabe()&&resto.length){var tit=null;for(var k=gr.indexOf(last)-1;k>=0;k--)if(gr[k].classList.contains('ct')){tit=gr[k];break}
+          while(resto.length){nueva();if(tit){var tt=tit.cloneNode(true);tt.textContent=tt.textContent.replace(/\s*\(continuación\)\s*$/,'')+' (continuación)';page.appendChild(tt)}
+            var nt=last.cloneNode(false),cg=last.querySelector('colgroup');if(cg)nt.appendChild(cg.cloneNode(true));var tb=document.createElement('tbody');nt.appendChild(tb);if(head)tb.appendChild(head.cloneNode(true));page.appendChild(nt);
+            while(resto.length){var mv=resto.shift();tb.appendChild(mv);if(!cabe()&&tb.rows.length>min){tb.removeChild(mv);resto.unshift(mv);break}}}
+          return}
+        resto.forEach(function(r){last.tBodies[last.tBodies.length-1].appendChild(r)})}
+      if(vacia)return;gr.forEach(function(e){e.remove()});nueva();gr.forEach(function(e){page.appendChild(e)});cabe()});
+    out=out.filter(function(p){return [].slice.call(p.children).some(function(c){return !c.classList.contains('hd')})});
+    var T=out.length+(cover?1:0),n=0;
+    out.forEach(function(p,i){var f=document.createElement('div');f.className='ft';f.innerHTML='<span>'+ftL+'</span><span>'+(i+1+(cover?1:0))+' / '+T+'</span>';p.appendChild(f);
+      p.querySelectorAll('h2').forEach(function(h){if(/^\s*\d+\.\s/.test(h.textContent)){n++;h.innerHTML=h.innerHTML.replace(/^(\s*)\d+\./,'$1'+n+'.')}})});
+    if(cover){var cf=cover.querySelector('.ft span:last-child');if(cf)cf.textContent='1 / '+T}
+    var res=(cover?cover.outerHTML:'')+out.map(function(p){return p.outerHTML}).join('');box.remove();return {html:res,n:T}}
   function terminar(){if(!S.editando)return;var c=$('vista').cloneNode(true);
     c.querySelectorAll('[contenteditable]').forEach(function(el){el.removeAttribute('contenteditable')});c.querySelectorAll('.pg').forEach(function(p){p.removeAttribute('style')});
-    S.edit=empacar(c.innerHTML);var f=new Date();S.editT=f.toLocaleDateString('es-CL')+' '+f.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});S.editando=false;
-    put('adm:infEd',S.edit);put('adm:infEdT',S.editT);if(get('adm:infEd')!==S.edit)S.editT+=' · solo en esta sesión: descarga el PDF antes de cerrar';vista()}
-  $('bEdit').onclick=editar;$('eFin').onclick=terminar;$('eCan').onclick=function(){S.editando=false;vista()};
+    c.querySelectorAll('.del').forEach(function(x){x.remove()});c.querySelectorAll('.blk').forEach(function(x){x.classList.remove('blk')});
+    c.querySelectorAll('.two').forEach(function(x){if(!x.children.length)x.remove()});
+    var rp=repaginar(c.innerHTML);S.editN=rp.n;S.edit=empacar(rp.html);var f=new Date();S.editT=f.toLocaleDateString('es-CL')+' '+f.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});S.editando=false;
+    put('adm:infEd',S.edit);put('adm:infEdT',S.editT);put('adm:infEdN',String(S.editN));if(get('adm:infEd')!==S.edit)S.editT+=' · solo en esta sesión: descarga el PDF antes de cerrar';vista()}
+  $('bEdit').onclick=editar;$('eFin').onclick=terminar;$('eDes').onclick=deshacer;
+  $('eFinPdf').onclick=function(){terminar();imprimir(informeFinal(),'Informe de asistencia')};$('eCan').onclick=function(){S.editando=false;vista()};
   function vista(){avisoFirma();var v=$('vista');if(S.editando&&v.querySelector('[contenteditable]'))return;v.innerHTML=S.edit?desempacar(S.edit):informeHTML();estadoEdit();var w=v.clientWidth-32,esc2=Math.min(1,w/794);
     v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+esc2+')';p.style.marginBottom=(16-(1-esc2)*1123)+'px'})}
   $('bVista').onclick=vista;

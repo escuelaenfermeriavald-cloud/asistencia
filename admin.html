@@ -69,7 +69,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 .repwrap.editando .pg .salto{height:7mm;border-top:2px dashed #b5543c;text-align:center}.salto span{font:700 9px system-ui;color:#b5543c;background:#fff;padding:0 6px;position:relative;top:-7px}
 .repwrap:not(.editando) .salto span{display:none}
 .pg .addbar{display:flex;gap:6px;flex-wrap:wrap;margin:1.5mm 0 3mm}.pg .addbar .delcol{display:inline-block}
-.addrow,.addcol,.addper{border:1.5px dashed #0B4A3F;background:#f1f8f6;color:#0B4A3F;border-radius:5px;font:600 10px/1.2 system-ui,sans-serif;padding:4px 9px;cursor:pointer}
+.addrow,.addcol,.addper,.addgraf{border:1.5px dashed #0B4A3F;background:#f1f8f6;color:#0B4A3F;border-radius:5px;font:600 10px/1.2 system-ui,sans-serif;padding:4px 9px;cursor:pointer}
 .repwrap.editando .pg td.cc,.repwrap.editando .pg th.cc{background:#fffbe8;outline:1px dashed #c9a63a;min-width:12mm}
 #qBtn{display:none;position:absolute;z-index:7;gap:4px}#qBtn .del{display:inline-block;position:static;background:#0B4A3F}#qBtn .del.rojo{background:#c0392b}
 #pedir{display:none;position:fixed;inset:0;background:rgba(10,25,25,.45);z-index:2147482000;align-items:center;justify-content:center}#pedir.on{display:flex}
@@ -688,7 +688,8 @@ var G = (function () {
     var alto=function(r){return (String(r.asig||'').length>40||String(r.n||'').length>28||String(r.m||'').length>36)?1.8:1};
     var cp=o.rows?colsP('aus'):[],cg=cp.length?'':'<colgroup><col style="width:6%"><col style="width:25%"><col style="width:31%"><col style="width:28%"><col style="width:10%"></colgroup>';
     var tabla=function(filas,desde){return '<table class="aus">'+cg+'<tr><th>N°</th><th>Nombre</th><th>Correo</th><th>Asignatura</th><th>Jornada</th>'+(o.rows?thP('aus',o.ed):'')+'</tr>'+filas.map(function(r,i){return '<tr><td>'+(desde+i+1)+(o.ed?'<button class="delrow" data-tb="m" data-k="'+esc(claveF(r))+'" title="Quitar a esta persona del informe" aria-label="Quitar '+esc(r.n)+'">✕</button>':'')+'</td><td>'+esc(r.n)+'</td><td>'+esc(r.m)+'</td><td>'+esc(r.asig||'')+'</td><td>'+esc(J[r.j]?J[r.j].n:r.j)+'</td>'+(o.rows?tdP('aus',claveF(r),o.ed):'')+'</tr>'}).join('')+'</table>'};
-    cur='<h2 style="margin-top:0">'+titulo+'</h2>'+(o.ed?barraAdd('aus',true):'');u=o.ed?3:2;
+    var gA=o.rows&&S.inf.graf.some(function(g){return g.tb==='aus'})?graficosTabla('aus',calcInf(),J,o.ed):'';
+    cur='<h2 style="margin-top:0">'+titulo+'</h2>'+(o.ed?barraAdd('aus',true):'')+gA;u=(o.ed?3:2)+(gA?12:0);
     if(!cars.length){cur+='<p>Todos los inscritos registraron su ingreso.</p>';cierra()}
     cars.forEach(function(k,ci){var L=g[k]||[],i=0,F=faltanCar(k,o.rows);
       if(ci>0&&porCarrera){cierra()}
@@ -715,7 +716,7 @@ var G = (function () {
     if(!n)return listo();var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)listo()}else i.onload=i.onerror=function(){if(++k===n)listo()}})}
 
   // ---------- modelo editable del informe (no toca la planilla: solo lo que se muestra en el informe) ----------
-  function modeloNuevo(){return {rows:null,outCar:{},outJor:{},outM:{},hide:{},tipos:{},txt:{},del:[],cols:{car:[],jor:[],aus:[]},cel:{},ins:[]}}
+  function modeloNuevo(){return {rows:null,outCar:{},outJor:{},outM:{},hide:{},tipos:{},txt:{},del:[],cols:{car:[],jor:[],aus:[]},cel:{},ins:[],graf:[]}}
   function completarModelo(m){var n=modeloNuevo();for(var k in n)if(m[k]==null)m[k]=n[k];['car','jor','aus'].forEach(function(x){if(!m.cols[x])m.cols[x]=[]});return m}
   S.inf=(function(){try{var m=JSON.parse(get('adm:infM')||'null');return m&&m.txt?completarModelo(m):modeloNuevo()}catch(e){return modeloNuevo()}})();
   function guardarModelo(){put('adm:infM',JSON.stringify(S.inf))}
@@ -750,7 +751,32 @@ var G = (function () {
   function thP(tb,ed){return colsP(tb).map(function(c){return '<th class="cc"'+(ed?' contenteditable="true" data-cc="h|'+tb+'|'+c.id+'"':'')+'>'+esc(c.t)+'</th>'}).join('')}
   function thPdel(tb,ed){return ed?colsP(tb).map(function(c){return '<button class="delcol" data-tb="'+tb+'" data-k="x:'+c.id+'" title="Quitar columna «'+esc(c.t)+'»" aria-label="Quitar columna '+esc(c.t)+'">✕ '+esc(c.t)+'</button>'}).join(''):''}
   function tdP(tb,rk,ed){return colsP(tb).map(function(c){var k=tb+'|'+rk+'|'+c.id,v=S.inf.cel[k]||'';return '<td class="cc"'+(ed?' contenteditable="true" data-cc="c|'+esc(k)+'"':'')+'>'+esc(v)+'</td>'}).join('')}
-  function barraAdd(tb,ed,extra){if(!ed)return '';return '<div class="addbar">'+(extra||'')+'<button type="button" class="addcol" data-tb="'+tb+'">＋ Agregar columna</button>'+thPdel(tb,ed)+'</div>'}
+  function barraAdd(tb,ed,extra){if(!ed)return '';return '<div class="addbar">'+(extra||'')+'<button type="button" class="addcol" data-tb="'+tb+'">＋ Agregar columna</button><button type="button" class="addgraf" data-tb="'+tb+'">＋ Agregar gráfico</button>'+thPdel(tb,ed)+'</div>'}
+  // ---------- gráficos agregados a una tabla (se recalculan con los datos de esa tabla) ----------
+  function medidasU(tb){if(tb==='aus')return [['car','Inasistentes por carrera'],['jor','Inasistentes por jornada'],['asig','Inasistentes por asignatura']];
+    return [['pct','% de asistencia'],['i','Inscritos'],['a','Asistentes'],['no','No asistieron'],['ap','Asistieron y no asistieron']].concat(colsP(tb).map(function(c){return ['x:'+c.id,'Columna «'+c.t+'» (números)']}))}
+  function grafU(ck){var id=ck.slice(2);return S.inf.graf.filter(function(g){return g.id===id})[0]}
+  function opcU(g){return g.med==='pct'?['hbar','col','punto','icon','linea','tabla']:g.med==='ap'?['apil','col','hbar','punto','linea','tabla']:['hbar','col','dona','punto','linea','tabla']}
+  function datosU(g,c,J){var num=function(s){var x=parseFloat(String(s||'').replace(/\./g,'').replace(',','.'));return isFinite(x)?x:0};
+    if(g.tb==='aus'){var F=filasInf().filter(function(r){return !r.a}),A={};F.forEach(function(r){var k=g.med==='car'?r.car:g.med==='jor'?(J[r.j]?J[r.j].n:r.j):(r.asig||'Sin asignatura');A[k]=(A[k]||0)+1});
+      var ks=Object.keys(A).sort(function(a,b){return A[b]-A[a]});return {cats:ks,fmt:'n',catCol:g.med==='car'?ks.map(function(k,i){return G.colCar(k,i)}):null,series:[{n:'Inasistentes',c:'#b5543c',v:ks.map(function(k){return A[k]})}]}}
+    var keys,val,nom,col;
+    if(g.tb==='car'){keys=Object.keys(c.car).sort();val=function(k){return c.car[k]};nom=function(k){return k};col=function(k,i){return G.colCar(k,i)}}
+    else{keys=Object.keys(J).filter(function(k){return !S.inf.outJor[k]});val=function(k){return c.jor[k]||[0,0]};nom=function(k){return J[k].n};col=function(k){return G.JC[k]||'#0B4A3F'}}
+    var cats=keys.map(nom),cc=keys.map(col);
+    if(g.med==='ap')return {cats:cats,fmt:'n',series:[{n:'Asistieron',c:'#0B4A3F',v:keys.map(function(k){return val(k)[0]})},{n:'No asistieron',c:'#c9d1d3',v:keys.map(function(k){return val(k)[1]-val(k)[0]})}]};
+    var f=g.med==='pct'?function(k){var v=val(k);return v[1]?v[0]/v[1]:0}:g.med==='i'?function(k){return val(k)[1]}:g.med==='a'?function(k){return val(k)[0]}:g.med==='no'?function(k){return val(k)[1]-val(k)[0]}:function(k){return num(S.inf.cel[g.tb+'|'+k+'|'+g.med.slice(2)])};
+    return {cats:cats,fmt:g.med==='pct'?'%':'n',catCol:cc,parts:g.med==='pct'?keys.map(val):null,series:[{n:g.nom||'',c:'#0B4A3F',v:keys.map(f)}]}}
+  function explicaU(g,d){var D={hbar:'Cada barra horizontal muestra ',col:'Cada columna muestra ',apil:'Las barras apiladas muestran ',linea:'La línea muestra ',punto:'Cada punto marca ',dona:'El anillo muestra cómo se reparte el total de ',icon:'Cada fila tiene 10 círculos; cada círculo pintado equivale a un 10 % de ',tabla:'La tabla de colores muestra (más oscuro = valor más alto) '};
+    var cx=g.med.indexOf('x:')===0?colsP(g.tb).filter(function(c){return 'x:'+c.id===g.med})[0]:null;
+    var m=g.tb==='aus'?'las inasistencias':({pct:'el % de asistencia',i:'los inscritos',a:'los asistentes',no:'quienes no asistieron',ap:'quienes asistieron y quienes no'})[g.med]||('los valores de la columna «'+(cx?cx.t:'')+'»');
+    var por=g.tb==='car'?' por carrera':g.tb==='jor'?' por jornada':g.med==='car'?' por carrera':g.med==='jor'?' por jornada':' por asignatura';
+    var s=D[g.tipo]+m+por+'.';if(!d.cats.length)return s;
+    if(d.series.length>1){var t0=d.series[0].v.reduce(function(a,b){return a+b},0),t1=d.series[1].v.reduce(function(a,b){return a+b},0);return s+' En total, '+t0+' asistieron y '+t1+' no asistieron.'}
+    var v=d.series[0].v,iM=0,im=0;v.forEach(function(x,i){if(x>v[iM])iM=i;if(x<v[im])im=i});var fv=function(x){return d.fmt==='%'?pct(x):String(Math.round(x*10)/10)};
+    return s+' Mayor: '+d.cats[iM]+' ('+fv(v[iM])+')'+(d.cats.length>1?'; menor: '+d.cats[im]+' ('+fv(v[im])+')':'')+'.'}
+  function graficosTabla(tb,c,J,ed){return S.inf.graf.filter(function(g){return g.tb===tb}).map(function(g){var d=datosU(g,c,J),k='u:'+g.id;
+      return '<div class="ct">'+esc(g.tit)+'</div><div class="chartw" data-ck="'+k+'">'+(ed?'<div class="cgbar" contenteditable="false"><button type="button" class="cgb" data-ck="'+k+'">▦ Cambiar gráfico</button><div class="cgo hidden"></div></div>':'')+G.alt(d,g.tipo)+'</div><p class="ex">'+esc(explicaU(g,d))+'</p>'}).join('')}
   function informeHTML(modo){var ed=modo===1,M=S.inf,d=S.data,c=modo?calcInf():calc('all'),J=d.jornadas,p=d.perfil,cod=codigo(c),ahora=new Date(),filas=modo?filasInf():null;
     var tipo=function(k){return modo?M.tipos[k]:null};
     var EX=function(k){return '<p class="ex">'+esc(explicaT(k,c,J,tipo(k)))+'</p>'};
@@ -774,8 +800,8 @@ var G = (function () {
       '<div class="ft"><span>Generado automáticamente por el sistema de control de ingreso</span><span>1 / '+T+'</span></div></section>'+
     '<section class="pg">'+hd+'<h2 style="margin-top:0">1. Resumen ejecutivo</h2>'+
       '<div class="kpis"><div><b>'+c.ins+'</b><span>Inscritos</span></div><div><b>'+c.asis+'</b><span>Asistentes</span></div><div><b>'+pct(c.pct)+'</b><span>Asistencia</span></div><div><b>'+c.rech+'</b><span>Intentos rechazados</span></div><div><b>'+c.noins.length+'</b><span>No inscritos anotados</span></div></div>'+
-      '<table class="tcar"><tr><th>Carrera</th>'+th('car','i','Inscritos')+th('car','a','Asistentes')+th('car','p','% asistencia')+(modo?thP('car',ed):'')+'</tr>'+car+'</table>'+barraAdd('car',ed,'<button type="button" class="addrow" data-tb="car">＋ Agregar carrera</button>')+
-      '<h2>2. Asistencia por jornada</h2><table class="tjor"><tr><th>Jornada</th>'+th('jor','f','Fecha y hora')+th('jor','i','Inscritos')+th('jor','a','Asistentes')+th('jor','p','%')+(modo?thP('jor',ed):'')+'</tr>'+jor+'</table>'+barraAdd('jor',ed)+
+      '<table class="tcar"><tr><th>Carrera</th>'+th('car','i','Inscritos')+th('car','a','Asistentes')+th('car','p','% asistencia')+(modo?thP('car',ed):'')+'</tr>'+car+'</table>'+barraAdd('car',ed,'<button type="button" class="addrow" data-tb="car">＋ Agregar carrera</button>')+(modo?graficosTabla('car',c,J,ed):'')+
+      '<h2>2. Asistencia por jornada</h2><table class="tjor"><tr><th>Jornada</th>'+th('jor','f','Fecha y hora')+th('jor','i','Inscritos')+th('jor','a','Asistentes')+th('jor','p','%')+(modo?thP('jor',ed):'')+'</tr>'+jor+'</table>'+barraAdd('jor',ed)+(modo?graficosTabla('jor',c,J,ed):'')+
       '<h2>3. Flujo de asistencia</h2>'+GR('sankey')+EX('sankey')+ft(2)+'</section>'+
     '<section class="pg">'+hd+'<h2 style="margin-top:0">4. Distribución temporal de llegadas</h2>'+GR('heat')+EX('heat')+
       '<div class="two"><div><div class="ct">Curva acumulada de ingreso</div>'+GR('ecdf')+EX('ecdf')+'</div><div><div class="ct">% de asistencia por carrera y jornada</div>'+GR('ic')+EX('ic')+'</div></div>'+
@@ -898,6 +924,7 @@ var G = (function () {
   function deshacer(){var a=S.hist.pop();if(a){var tx=S.inf.txt,ce=S.inf.cel;S.inf=completarModelo(JSON.parse(a));S.inf.txt=tx;S.inf.cel=ce;guardarModelo();editarPintar()}}
   function abrirOpciones(btn){var k=btn.dataset.ck,box=btn.nextElementSibling,ab=!box.classList.contains('hidden');document.querySelectorAll('#vista .cgo').forEach(function(x){x.classList.add('hidden')});if(ab)return;
     var c=calcInf(),J=S.data.jornadas,act=S.inf.tipos[k]||'orig';
+    if(k.indexOf('u:')===0){var g=grafU(k),dU=datosU(g,c,J);box.innerHTML='<div class="cgt">Elige cómo mostrar este gráfico</div><div class="cgg">'+opcU(g).map(function(t){return '<button type="button" class="cgopt'+(t===g.tipo?' on':'')+'" data-ck="'+k+'" data-t="'+t+'"><span class="mini">'+G.alt(dU,t)+'</span>'+G.TIPOS[t]+'</button>'}).join('')+'</div>';box.classList.remove('hidden');return}
     box.innerHTML='<div class="cgt">Elige cómo mostrar este gráfico</div><div class="cgg">'+['orig'].concat(OPC[k]).map(function(t){return '<button type="button" class="cgopt'+(t===act?' on':'')+'" data-ck="'+k+'" data-t="'+t+'"><span class="mini">'+grafSvg(k,c,J,t)+'</span>'+(t==='orig'?ORIG[k]:G.TIPOS[t])+'</button>'}).join('')+'</div>';box.classList.remove('hidden')}
   function terminar(){if(!S.editando)return;var c=$('vista').cloneNode(true);
     c.querySelectorAll('input.num').forEach(function(i){i.replaceWith(document.createTextNode(i.value))});
@@ -919,10 +946,13 @@ var G = (function () {
   $('vista').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('num')){e.preventDefault();e.target.blur()}});
   $('vista').addEventListener('click',function(e){if(!S.editando)return;var b=e.target.closest('button');if(!b)return;e.preventDefault();var d=b.dataset;
     if(b.classList.contains('cgb'))return abrirOpciones(b);
-    if(b.classList.contains('cgopt'))return cambio(function(){if(d.t==='orig')delete S.inf.tipos[d.ck];else S.inf.tipos[d.ck]=d.t});
+    if(b.classList.contains('cgopt'))return cambio(function(){if(d.ck.indexOf('u:')===0){var g=grafU(d.ck);if(g)g.tipo=d.t}else if(d.t==='orig')delete S.inf.tipos[d.ck];else S.inf.tipos[d.ck]=d.t});
     if(b.parentNode&&b.parentNode.id==='qBtn'){var sig=b.parentNode.dataset.sig;if(!sig)return;
-      if(d.q==='del')return cambio(function(){if(sig.indexOf('sep:')===0)S.inf.ins=S.inf.ins.filter(function(s){return 'sep:'+s.id!==sig});else S.inf.del.push(sig)});
+      if(d.q==='del')return cambio(function(){if(sig.indexOf('g:u:')===0){var id=sig.slice(4);S.inf.graf=S.inf.graf.filter(function(g){return g.id!==id})}else if(sig.indexOf('sep:')===0)S.inf.ins=S.inf.ins.filter(function(s){return 'sep:'+s.id!==sig});else S.inf.del.push(sig)});
       return cambio(function(){S.inf.ins.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),after:sig,t:d.q})})}
+    if(b.classList.contains('addgraf')){var tb=b.dataset.tb,ms=medidasU(tb);return pedir('Agregar gráfico con los datos de esta tabla',[{k:'med',l:'¿Qué quieres mostrar?',sel:ms},{k:'tipo',l:'Tipo de gráfico',sel:[['hbar','Barras horizontales'],['col','Columnas'],['dona','Anillo'],['apil','Barras apiladas'],['punto','Puntos'],['linea','Líneas'],['icon','Pictograma'],['tabla','Tabla de colores']]},{k:'tit',l:'Título del gráfico',opc:1,ph:'Si lo dejas vacío, se pone solo'}],function(v){
+      var g={id:Date.now().toString(36),tb:tb,med:v.med,tipo:v.tipo},ok=opcU(g);if(ok.indexOf(g.tipo)<0)g.tipo=ok[0];
+      g.tit=v.tit||(ms.filter(function(x){return x[0]===v.med})[0][1].replace(/^Columna «(.*)» \(números\)$/,'$1')+(tb==='car'?' por carrera':tb==='jor'?' por jornada':''));cambio(function(){S.inf.graf.push(g)})})}
     if(b.classList.contains('addcol'))return pedir('Nueva columna',[{k:'t',l:'Nombre de la columna',ph:'Ej.: Observaciones'}],function(v){cambio(function(){S.inf.cols[b.dataset.tb].push({id:Date.now().toString(36),t:v.t})})});
     if(b.classList.contains('addrow'))return pedir('Agregar carrera',[{k:'n',l:'Nombre de la carrera'},{k:'i',l:'Inscritos',num:1},{k:'a',l:'Asistentes',num:1},{k:'j',l:'Jornada',sel:Object.keys(S.data.jornadas).map(function(j){return [j,S.data.jornadas[j].n]})}],function(v){
       var i=Math.max(0,Math.round(+v.i||0)),a=Math.min(i,Math.max(0,Math.round(+v.a||0)));if(!i)return 'Escribe cuántos inscritos tiene.';if(Object.keys(calcInf().car).indexOf(v.n)>=0)return 'Esa carrera ya está en la tabla: cambia sus números directamente.';

@@ -225,7 +225,8 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
         </div>
       </div>
       <div class="card" style="margin-top:14px"><h3>Informe por carrera: quiénes asistieron y quiénes no</h3>
-        <p class="nota" style="margin-top:0">PDF aparte y firmado, para enviar a cada carrera. Usa los datos reales del registro (no las ediciones del informe). Si eliges «Todas», cada carrera empieza en una página nueva.</p>
+        <p class="nota" style="margin-top:0">PDF aparte y firmado, para enviar a cada carrera. Si eliges «Todas», cada carrera empieza en una página nueva.</p>
+        <label class="chk" style="margin:0 0 10px"><input type="checkbox" id="aEd"><span>Usar los cambios de mi informe editado (personas agregadas o quitadas, números ajustados, columnas y nombres corregidos)</span></label>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="aCar" style="flex:1 1 220px" aria-label="Carrera"></select>
           <select id="aMod" style="flex:1 1 200px" aria-label="Qué incluir"><option value="ambos">Asistieron y no asistieron</option><option value="asis">Solo quienes asistieron</option><option value="aus">Solo quienes no asistieron</option></select>
           <button class="btn s" id="aVer">Ver</button><button class="btn" id="aPdf">⬇ PDF por carrera</button></div>
@@ -718,24 +719,35 @@ var G = (function () {
     var firma=d.firma?'<img src="'+d.firma+'">':'<div style="height:24mm"></div>',timbre=d.timbre?'<div class="tb"><img src="'+d.timbre+'"></div>':'';
     return '<div class="firma"><div class="f">'+firma+'<div class="nm"><b>'+esc(p.nombre)+'</b><br>'+esc(p.cargo)+'<br>'+esc(p.unidad)+'</div></div>'+timbre+'</div>'+
       (conCodigo?'<div class="ver">Código de verificación: '+conCodigo+' · Generado el '+ahora.toLocaleDateString('es-CL')+' '+ahora.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+'</div>':'')}
-  function listaAusHTML(){var d=S.data,p=d.perfil,sel=$('aCar').value,mod=$('aMod').value,todas={};d.rows.forEach(function(r){todas[r.car]=1});
-    var cars=sel?[sel]:Object.keys(todas).sort(),J=d.jornadas,c=calc('all'),partes='';
+  // ¿El informe por carrera usa las ediciones del informe general?
+  function hayEdInf(){var M=S.inf;return !!(M&&(M.rows||Object.keys(M.outCar).length||Object.keys(M.outJor).length||Object.keys(M.outM).length||Object.keys(M.hide).length||Object.keys(M.txt).length||Object.keys(M.cel).length||['aus','asi'].some(function(k){return (M.cols[k]||[]).length})))}
+  function usaEdCar(){var ch=$('aEd');return !!(ch&&ch.checked&&hayEdInf())}
+  function fuenteCar(){return usaEdCar()?filasInf():S.data.rows}
+  function carrerasDe(src){var o={};src.forEach(function(r){o[r.car]=1});return Object.keys(o).sort()}
+  // Aplica las correcciones de texto hechas en el informe (por ejemplo, un nombre corregido) cuando el texto original aparece una sola vez
+  function aplicarTxtCar(html){var T=S.inf.txt,ks=Object.keys(T);if(!ks.length)return html;var box=document.createElement('div');box.innerHTML=html;
+    var cand=[].slice.call(box.querySelectorAll('td,th,p,h2,.ct')),porTexto={};cand.forEach(function(el){(porTexto[el.innerHTML]=porTexto[el.innerHTML]||[]).push(el)});
+    ks.forEach(function(k){var o=k.split('\u0001')[0],L=porTexto[o];if(L&&L.length===1)L[0].innerHTML=T[k]});return box.innerHTML}
+  function listaAusHTML(){var d=S.data,p=d.perfil,sel=$('aCar').value,mod=$('aMod').value,ed=usaEdCar(),src=fuenteCar(),R=ed?src:undefined;
+    var cars=sel?[sel]:carrerasDe(src),J=d.jornadas,c=ed?calcInf():calc('all'),partes='';
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
     var ftp='<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>1 / 1</span></div>';
-    cars.forEach(function(k,ci){var T=totCar(k),A=asisCar(k),pags=[];
+    cars.forEach(function(k,ci){var T=totCar(k,R),A=asisCar(k,R),pags=[];
       var resumen='<h2 style="margin-top:0">'+esc(k)+'</h2><div class="kpis"><div><b>'+T+'</b><span>Inscritos</span></div><div><b>'+A+'</b><span>Asistieron</span></div><div><b>'+(T-A)+'</b><span>No asistieron</span></div><div><b>'+(T?pct(A/T):'–')+'</b><span>Asistencia</span></div></div>';
-      if(mod!=='aus')pags=pags.concat(paginasAus([k],'Estudiantes que asistieron',false,null,{asis:true,sinCt:true}));
-      if(mod!=='asis')pags=pags.concat(paginasAus([k],'Estudiantes que no asistieron',false,null,{sinCt:true}));
+      if(mod!=='aus')pags=pags.concat(paginasAus([k],'Estudiantes que asistieron',false,null,{asis:true,sinCt:true,rows:R}));
+      if(mod!=='asis')pags=pags.concat(paginasAus([k],'Estudiantes que no asistieron',false,null,{sinCt:true,rows:R}));
       if(ci>0)partes+='<section class="pg">'+hd+'<div class="salto"></div>'+ftp+'</section>';
       pags.forEach(function(x,i){partes+='<section class="pg">'+hd+(i===0?resumen:'')+x+ftp+'</section>'})});
     partes+='<section class="pg">'+hd+bloqueFirma(codigo(c))+ftp+'</section>';
+    if(ed)partes=aplicarTxtCar(partes);
     return repaginar(partes).html}
   function listaAusHTML_viejo(){var d=S.data,p=d.perfil,sel=$('aCar').value,g=ausentes();
     var cars=sel?[sel]:Object.keys(g).sort();
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
     var pags=paginasAus(cars,'Estudiantes que no asistieron'+(sel?' — '+esc(sel):' por carrera'),!sel,bloqueFirma(codigo(calc('all'))));
     return pags.map(function(x,i){return '<section class="pg">'+hd+x+'<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>'+(i+1)+' / '+pags.length+'</span></div></section>'}).join('')}
-  function llenarCarreras(){var s=$('aCar'),v=s.value,todas={};S.data.rows.forEach(function(r){todas[r.car]=1});s.innerHTML='<option value="">Todas las carreras</option>'+Object.keys(todas).sort().map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+asisCar(k)+' de '+totCar(k)+' asistieron)</option>'}).join('');s.value=v}
+  function llenarCarreras(){var s=$('aCar'),v=s.value,ce=$('aEd'),hay=hayEdInf();if(ce){if(!ce.dataset.tocado)ce.checked=hay;ce.disabled=!hay}
+    var src=fuenteCar(),R=usaEdCar()?src:undefined;s.innerHTML='<option value="">Todas las carreras</option>'+carrerasDe(src).map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+asisCar(k,R)+' de '+totCar(k,R)+' asistieron)</option>'}).join('');s.value=v;if(s.value!==v)s.value=''}
   function imprimir(html,nombre){var pr=$('print');pr.innerHTML=html;var t0=document.title;document.title=nombre;var imgs=pr.querySelectorAll('img'),n=imgs.length,listo=function(){setTimeout(function(){window.print();setTimeout(function(){document.title=t0},500)},150)};
     if(!n)return listo();var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)listo()}else i.onload=i.onerror=function(){if(++k===n)listo()}})}
 
@@ -918,7 +930,7 @@ var G = (function () {
   function informeFinal(){return S.edit?desempacar(S.edit):informeHTML()}
   function estadoEdit(){var e=$('eEst');if(S.edit&&!S.editando){e.innerHTML='<span>Estás viendo <b>tu versión editada</b>'+(S.editT?' (guardada el '+esc(S.editT)+')':'')+(S.editN?', ajustada a '+S.editN+' páginas':'')+'. Esto es lo que se exporta. Para seguir cambiándola, usa «Editar informe».</span><button class="btn s" id="eOrig">↺ Volver al informe original</button>';e.classList.remove('hidden');
       $('eOrig').onclick=function(){if($('eOrig').dataset.ok!=='1'){$('eOrig').dataset.ok='1';$('eOrig').textContent='¿Seguro? Se pierden tus cambios — clic otra vez';return}
-        S.edit=null;S.editT=null;S.editN=0;S.inf=modeloNuevo();put('adm:infM',null);put('adm:infEdN',null);put('adm:infEd',null);put('adm:infEdT',null);vista()}}
+        S.edit=null;S.editT=null;S.editN=0;S.inf=modeloNuevo();put('adm:infM',null);put('adm:infEdN',null);put('adm:infEd',null);put('adm:infEdT',null);vista();llenarCarreras()}}
     else e.classList.add('hidden');
     $('bEdit').classList.toggle('hidden',S.editando);$('eBar').classList.toggle('hidden',!S.editando);$('vista').classList.toggle('editando',S.editando)}
   function escalar(){var v=$('vista'),w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'})}
@@ -972,7 +984,7 @@ var G = (function () {
     c.querySelectorAll('.pg').forEach(function(p){p.removeAttribute('style')});c.querySelectorAll('.blk').forEach(function(x){x.classList.remove('blk')});
     c.querySelectorAll('.two').forEach(function(x){if(!x.children.length)x.remove()});
     var rp=repaginar(c.innerHTML);S.editN=rp.n;S.edit=empacar(rp.html);var f=new Date();S.editT=f.toLocaleDateString('es-CL')+' '+f.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});S.editando=false;
-    guardarModelo();put('adm:infEd',S.edit);put('adm:infEdT',S.editT);put('adm:infEdN',String(S.editN));if(get('adm:infEd')!==S.edit)S.editT+=' · solo en esta sesión: descarga el PDF antes de cerrar';vista()}
+    guardarModelo();put('adm:infEd',S.edit);put('adm:infEdT',S.editT);put('adm:infEdN',String(S.editN));if(get('adm:infEd')!==S.edit)S.editT+=' · solo en esta sesión: descarga el PDF antes de cerrar';vista();llenarCarreras()}
   // Eventos dentro del informe en edición
   var tTxt=null;
   $('vista').addEventListener('input',function(e){var el=e.target;if(!S.editando)return;var cc=el.closest&&el.closest('[data-cc]');if(cc){var p=cc.dataset.cc.split('|');if(p[0]==='h'){colsP(p[1]).forEach(function(c){if(c.id===p[2])c.t=cc.innerText.trim()})}else S.inf.cel[cc.dataset.cc.slice(2)]=cc.innerText.trim();clearTimeout(tTxt);tTxt=setTimeout(guardarModelo,400);return}var o=el.closest&&el.closest('[data-o]');if(o&&o.isContentEditable){var cl=o.cloneNode(true);cl.querySelectorAll('.del,.delrow,.delcol,.cgbar').forEach(function(x){x.remove()});S.inf.txt[o.getAttribute('data-o')]=cl.innerHTML;clearTimeout(tTxt);tTxt=setTimeout(guardarModelo,400)}});
@@ -1021,6 +1033,7 @@ var G = (function () {
   $('iAnx').onchange=$('iAnxA').onchange=function(){if(S.editando)editarPintar();else vista()};
   function vistaAus(){var v=$('vista');v.innerHTML=listaAusHTML();var w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'});v.scrollIntoView({behavior:'smooth'})}
   $('aVer').onclick=vistaAus;
+  $('aEd').onchange=function(){this.dataset.tocado=1;llenarCarreras()};
   $('aPdf').onclick=function(){var s=$('aCar').value;imprimir(listaAusHTML(),'Asistencia'+(s?' - '+s:' por carrera'))};
   window.addEventListener('resize',function(){if($('v-inf').classList.contains('hidden'))return;if(S.editando)escalar();else vista()});
 

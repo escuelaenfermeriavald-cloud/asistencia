@@ -863,7 +863,7 @@ var G = (function () {
     w.querySelector('[data-x]').onclick=cerrar;w.onkeydown=function(e){if(e.key==='Escape')cerrar()};setTimeout(function(){var x=f.querySelector('input,select');if(x)x.focus()},50);
     f.onsubmit=function(e){e.preventDefault();var v={},falta=null;campos.forEach(function(c,i){var x=$('pd'+i);v[c.k]=String(x.value||'').trim();if(!c.opc&&v[c.k]===''&&!falta)falta=c.l});
       var er=f.querySelector('.err'),bt=f.querySelector('.bt .btn:not([data-x])');er.classList.remove('aviso');if(falta){er.textContent='Completa: '+falta+'.';er.hidden=false;return}
-      var firma=JSON.stringify(v);v.__forzar=f.dataset.avisado===firma;var r=ok(v);
+      var firma=JSON.stringify(v);v.__forzar=f.dataset.avisado===firma;var r;try{r=ok(v)}catch(x){er.textContent='No se pudo agregar (error: '+(x&&x.message||x)+'). Mándale una captura de este mensaje a Claude.';er.hidden=false;if(window.console)console.error(x);return}
       if(r&&r.aviso){f.dataset.avisado=firma;er.innerHTML='⚠️ '+esc(r.aviso)+'<br><b>Si de verdad es otro dato, aprieta «Agregar de todas formas».</b>';er.classList.add('aviso');er.hidden=false;bt.textContent='Agregar de todas formas';return}
       if(typeof r==='string'){er.textContent=r;er.hidden=false;return}cerrar()};
     f.oninput=function(){if(f.dataset.avisado){delete f.dataset.avisado;var bt=f.querySelector('.bt .btn:not([data-x])');bt.textContent='Agregar';var er=f.querySelector('.err');er.hidden=true;er.classList.remove('aviso')}}}
@@ -1005,7 +1005,7 @@ var G = (function () {
       cambio(function(){asegurarFilas();for(var x=0;x<i;x++)S.inf.rows.push({car:v.n,j:v.j,js:[v.j],asig:'',n:'',m:'',a:x<a,min:null,t:null,syn:1,man:0,cx:1})})});
     if(b.classList.contains('addper')){var asis=!!b.dataset.asis,JJ=S.data.jornadas;return pedir('Agregar persona '+(asis?'que asistió ':'que no asistió ')+'a '+b.dataset.car,[{k:'n',l:'Nombre completo'},{k:'m',l:'Correo',ph:'nombre@alumnos.santotomas.cl',opc:1},{k:'asig',l:'Asignatura',opc:1},{k:'j',l:'Jornada',sel:Object.keys(JJ).map(function(j){return [j,JJ[j].n]})}].concat(asis?[{k:'h',l:'Hora de ingreso',ph:'10:05',opc:1}]:[]),function(v){
       if(!v.__forzar){var rp=personaRepetida(v.n,v.m);if(rp)return {aviso:rp}}
-      var tt=null;if(asis&&v.h){var mm=String(v.h).match(/^(\d{1,2})[:.](\d{2})$/);if(!mm)return 'Escribe la hora así: 10:05';var d0=new Date(JJ[v.j].ini);d0.setHours(+mm[1],+mm[2],0,0);tt=d0.toISOString()}
+      var tt=null;if(asis&&v.h){var mm=String(v.h).match(/^(\d{1,2})[:.](\d{2})$/);if(!mm)return 'Escribe la hora así: 10:05';var d0=new Date((JJ[v.j]&&JJ[v.j].ini)||Date.now());d0.setHours(+mm[1],+mm[2],0,0);tt=isNaN(d0)?null:d0.toISOString()}
       S.irA=v.n;cambio(function(){asegurarFilas();S.inf.rows.push({car:b.dataset.car,j:v.j,js:[v.j],asig:v.asig||'',n:v.n,m:v.m||('manual-'+Date.now().toString(36)),a:asis,min:tt?(new Date(tt)-new Date(JJ[v.j].ini))/60000:null,t:tt,man:1,cx:1})})})}
     if(b.classList.contains('delcol'))return cambio(function(){if(d.k.indexOf('x:')===0)S.inf.cols[d.tb]=S.inf.cols[d.tb].filter(function(c){return 'x:'+c.id!==d.k});else S.inf.hide[d.tb+':'+d.k]=1});
     if(b.classList.contains('delrow'))return cambio(function(){if(d.tb==='car'){var m=grupoCar();Object.keys(m).forEach(function(raw){if(m[raw]===d.k)S.inf.outCar[raw]=1})}else if(d.tb==='jor')S.inf.outJor[d.k]=1;else if(d.k)S.inf.outM[d.k]=1})});

@@ -587,7 +587,7 @@ var G = (function () {
   function calc(F,src,excl){var d=S.data,J=d.jornadas;src=src||d.rows;excl=excl||{};
     var cnt={};src.forEach(function(r){cnt[r.car]=(cnt[r.car]||0)+1});
     var rows=src.filter(function(r){return F==='all'||r.js.indexOf(F)>=0}).map(function(r){
-      if(CONOCIDAS.indexOf(r.car)<0&&cnt[r.car]<Math.max(3,src.length*.02)){var o={};for(var k in r)o[k]=r[k];o.car0=r.car;o.car='Otros';return o}return r});
+      if(!r.cx&&CONOCIDAS.indexOf(r.car)<0&&cnt[r.car]<Math.max(3,src.length*.02)){var o={};for(var k in r)o[k]=r[k];o.car0=r.car;o.car='Otros';return o}return r});
     var log=d.log.filter(function(l){return (F==='all'||l.j===F)&&!(l.m&&excl[l.m])});
     var lleg={};rows.forEach(function(r){if(r.min!=null)(lleg[r.j]=lleg[r.j]||[]).push(r.min)});
     var mins=[].concat.apply([],Object.keys(lleg).map(function(k){return lleg[k]})).sort(function(a,b){return a-b});
@@ -991,10 +991,10 @@ var G = (function () {
       var id='X'+Date.now().toString(36);cambio(function(){asegurarFilas();S.inf.jorX[id]={n:v.n,d:v.d||''};for(var x=0;x<i;x++)S.inf.rows.push({car:v.car,j:id,js:[id],asig:'',n:'',m:'',a:x<a,min:null,t:null,syn:1,man:0})})})}
     if(b.classList.contains('addrow'))return pedir('Agregar fila (carrera)',[{k:'n',l:'Nombre de la carrera'},{k:'i',l:'Inscritos',num:1},{k:'a',l:'Asistentes',num:1},{k:'j',l:'Jornada',sel:Object.keys(S.data.jornadas).map(function(j){return [j,S.data.jornadas[j].n]})}],function(v){
       var i=Math.max(0,Math.round(+v.i||0)),a=Math.min(i,Math.max(0,Math.round(+v.a||0)));if(!i)return 'Escribe cuántos inscritos tiene.';if(Object.keys(calcInf().car).indexOf(v.n)>=0)return 'Esa carrera ya está en la tabla: cambia sus números directamente.';
-      cambio(function(){asegurarFilas();for(var x=0;x<i;x++)S.inf.rows.push({car:v.n,j:v.j,js:[v.j],asig:'',n:'',m:'',a:x<a,min:null,t:null,syn:1,man:0})})});
+      cambio(function(){asegurarFilas();for(var x=0;x<i;x++)S.inf.rows.push({car:v.n,j:v.j,js:[v.j],asig:'',n:'',m:'',a:x<a,min:null,t:null,syn:1,man:0,cx:1})})});
     if(b.classList.contains('addper')){var asis=!!b.dataset.asis,JJ=S.data.jornadas;return pedir('Agregar persona '+(asis?'que asistió ':'que no asistió ')+'a '+b.dataset.car,[{k:'n',l:'Nombre completo'},{k:'m',l:'Correo',ph:'nombre@alumnos.santotomas.cl',opc:1},{k:'asig',l:'Asignatura',opc:1},{k:'j',l:'Jornada',sel:Object.keys(JJ).map(function(j){return [j,JJ[j].n]})}].concat(asis?[{k:'h',l:'Hora de ingreso',ph:'10:05',opc:1}]:[]),function(v){
       var tt=null;if(asis&&v.h){var mm=String(v.h).match(/^(\d{1,2})[:.](\d{2})$/);if(!mm)return 'Escribe la hora así: 10:05';var d0=new Date(JJ[v.j].ini);d0.setHours(+mm[1],+mm[2],0,0);tt=d0.toISOString()}
-      S.irA=v.n;cambio(function(){asegurarFilas();S.inf.rows.push({car:b.dataset.car,j:v.j,js:[v.j],asig:v.asig||'',n:v.n,m:v.m||('manual-'+Date.now().toString(36)),a:asis,min:tt?(new Date(tt)-new Date(JJ[v.j].ini))/60000:null,t:tt,man:1})})})}
+      S.irA=v.n;cambio(function(){asegurarFilas();S.inf.rows.push({car:b.dataset.car,j:v.j,js:[v.j],asig:v.asig||'',n:v.n,m:v.m||('manual-'+Date.now().toString(36)),a:asis,min:tt?(new Date(tt)-new Date(JJ[v.j].ini))/60000:null,t:tt,man:1,cx:1})})})}
     if(b.classList.contains('delcol'))return cambio(function(){if(d.k.indexOf('x:')===0)S.inf.cols[d.tb]=S.inf.cols[d.tb].filter(function(c){return 'x:'+c.id!==d.k});else S.inf.hide[d.tb+':'+d.k]=1});
     if(b.classList.contains('delrow'))return cambio(function(){if(d.tb==='car'){var m=grupoCar();Object.keys(m).forEach(function(raw){if(m[raw]===d.k)S.inf.outCar[raw]=1})}else if(d.tb==='jor')S.inf.outJor[d.k]=1;else if(d.k)S.inf.outM[d.k]=1})});
   $('eQuit').addEventListener('click',function(e){var b=e.target.closest('button.chip');if(!b)return;var t=b.dataset.rt,k=b.dataset.rk;

@@ -75,6 +75,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
 #qBtn{display:none;position:absolute;z-index:7;gap:4px}#qBtn .del{display:inline-block;position:static;background:#0B4A3F}#qBtn .del.rojo{background:#c0392b}
 #pedir{display:none;position:fixed;inset:0;background:rgba(10,25,25,.45);z-index:2147482000;align-items:center;justify-content:center}#pedir.on{display:flex}
 #pedir form{background:#fff;border-radius:14px;padding:18px;width:min(380px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.3)}#pedir h3{margin:0 0 10px;color:#0B4A3F}#pedir label{display:block;font-size:13px;font-weight:600;margin:8px 0 3px}#pedir input,#pedir select{width:100%}#pedir .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}#pedir .err{color:#a32d2d;font-size:13px;margin:8px 0 0}
+.repwrap.editando tr.man td{background:#e6f5ec}.repwrap.editando tr.man.flash td{background:#bfe8cf;transition:background 1.5s}
 .ebar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff7dc;border:1.5px solid #e2c15a;color:#5c4700;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:.92rem}
 #eEst{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;font-weight:500}
 .equit{flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.85rem}.equit:empty{display:none}
@@ -210,8 +211,8 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
           <label for="iFecha">Fecha y lugar</label><input id="iFecha">
           <label for="iRec">Recomendaciones (puedes editarlas)</label><textarea id="iRec"></textarea>
           <label for="iCom">Comentario final de la coordinadora (opcional)</label><textarea id="iCom" style="min-height:70px"></textarea>
-          <label class="chk"><input type="checkbox" id="iAnxA" checked> Incluir anexo con los nombres de quienes <b>asistieron</b>, por carrera</label>
-          <label class="chk"><input type="checkbox" id="iAnx" checked> Incluir anexo con los nombres de quienes <b>no asistieron</b>, por carrera</label>
+          <label class="chk"><input type="checkbox" id="iAnxA" checked><span>Incluir anexo con los nombres de quienes <b>asistieron</b>, por carrera</span></label>
+          <label class="chk"><input type="checkbox" id="iAnx" checked><span>Incluir anexo con los nombres de quienes <b>no asistieron</b>, por carrera</span></label>
           <button class="btn s" style="width:100%;margin-top:12px" id="bVista">↻ Actualizar vista previa</button>
           <p class="nota">Al presionar «Descargar PDF» se abre la ventana de impresión: elige <b>Guardar como PDF</b> como destino.</p>
         </div>
@@ -695,9 +696,9 @@ var G = (function () {
     var cierra=function(){if(cur)pags.push(cur);cur='';u=0};
     var alto=function(r){return (String(r.asig||'').length>40||String(r.n||'').length>28||String(r.m||'').length>36)?1.8:1};
     var hA=function(k){return o.rows&&S.inf.hide[TB+':'+k]},dA=function(k,tx){return o.ed?'<button class="delcol" data-tb="'+TB+'" data-k="'+k+'" title="Quitar columna «'+tx+'»" aria-label="Quitar columna '+tx+'">✕</button>':''};
-    var CA=[['n','Nombre',function(r){return esc(r.n)}],['m','Correo',function(r){return esc(r.m)}],['asig','Asignatura',function(r){return esc(r.asig||'')}],['j','Jornada',function(r){return esc(J[r.j]?J[r.j].n:r.j)}]].concat(o.asis?[['h','Hora',horaI]]:[]).filter(function(x){return !hA(x[0])});
+    var CA=[['n','Nombre',function(r){return esc(r.n)}],['m','Correo',function(r){return /^manual-/.test(r.m)?'':esc(r.m)}],['asig','Asignatura',function(r){return esc(r.asig||'')}],['j','Jornada',function(r){return esc(J[r.j]?J[r.j].n:r.j)}]].concat(o.asis?[['h','Hora',horaI]]:[]).filter(function(x){return !hA(x[0])});
     var cp=o.rows?colsP(TB):[],cg=(!cp.length&&o.asis&&CA.length===5)?'<colgroup><col style="width:5%"><col style="width:24%"><col style="width:30%"><col style="width:23%"><col style="width:9%"><col style="width:9%"></colgroup>':(cp.length||CA.length!==4)?'':'<colgroup><col style="width:6%"><col style="width:25%"><col style="width:31%"><col style="width:28%"><col style="width:10%"></colgroup>';
-    var tabla=function(filas,desde){return '<table class="aus">'+cg+'<tr><th>N°</th>'+CA.map(function(x){return '<th>'+x[1]+dA(x[0],x[1])+'</th>'}).join('')+(o.rows?thP(TB,o.ed):'')+'</tr>'+filas.map(function(r,i){return '<tr><td>'+(desde+i+1)+(o.ed?'<button class="delrow" data-tb="m" data-k="'+esc(claveF(r))+'" title="Quitar a esta persona del informe" aria-label="Quitar '+esc(r.n)+'">✕</button>':'')+'</td>'+CA.map(function(x){return '<td>'+x[2](r)+'</td>'}).join('')+(o.rows?tdP(TB,claveF(r),o.ed):'')+'</tr>'}).join('')+'</table>'};
+    var tabla=function(filas,desde){return '<table class="aus">'+cg+'<tr><th>N°</th>'+CA.map(function(x){return '<th>'+x[1]+dA(x[0],x[1])+'</th>'}).join('')+(o.rows?thP(TB,o.ed):'')+'</tr>'+filas.map(function(r,i){return '<tr'+(o.ed&&r.man?' class="man" data-man="'+esc(r.n)+'"':'')+'><td>'+(desde+i+1)+(o.ed?'<button class="delrow" data-tb="m" data-k="'+esc(claveF(r))+'" title="Quitar a esta persona del informe" aria-label="Quitar '+esc(r.n)+'">✕</button>':'')+'</td>'+CA.map(function(x){return '<td>'+x[2](r)+'</td>'}).join('')+(o.rows?tdP(TB,claveF(r),o.ed):'')+'</tr>'}).join('')+'</table>'};
     var gA=!o.asis&&o.rows&&S.inf.graf.some(function(g){return g.tb==='aus'})?graficosTabla('aus',calcInf(),J,o.ed):'';
     cur='<h2 style="margin-top:0">'+titulo+'</h2>'+(o.ed?barraAdd(TB,true,'',o.asis):'')+gA;u=(o.ed?3:2)+(gA?12:0);
     if(!cars.length){cur+='<p>'+(o.asis?'Nadie registró su ingreso.':'Todos los inscritos registraron su ingreso.')+'</p>';cierra()}
@@ -861,7 +862,8 @@ var G = (function () {
     w.querySelector('[data-x]').onclick=cerrar;w.onkeydown=function(e){if(e.key==='Escape')cerrar()};setTimeout(function(){var x=f.querySelector('input,select');if(x)x.focus()},50);
     f.onsubmit=function(e){e.preventDefault();var v={},falta=null;campos.forEach(function(c,i){var x=$('pd'+i);v[c.k]=String(x.value||'').trim();if(!c.opc&&v[c.k]===''&&!falta)falta=c.l});
       var er=f.querySelector('.err');if(falta){er.textContent='Completa: '+falta+'.';er.hidden=false;return}var r=ok(v);if(typeof r==='string'){er.textContent=r;er.hidden=false;return}cerrar()}}
-  function cambio(fn){S.hist.push(JSON.stringify(S.inf));fn();guardarModelo();editarPintar()}
+  function cambio(fn){S.hist.push(JSON.stringify(S.inf));fn();guardarModelo();editarPintar();
+    if(S.irA){var n=S.irA;S.irA=null;var tr=[].slice.call($('vista').querySelectorAll('tr.man')).filter(function(x){return x.dataset.man===n}).pop();if(tr){tr.scrollIntoView({behavior:'smooth',block:'center'});tr.classList.add('flash');setTimeout(function(){tr.classList.remove('flash')},1600)}}}
 
   // ---------- edición del informe ----------
   // Reacomoda el contenido en páginas A4 (sin huecos), renumera secciones y páginas
@@ -931,7 +933,7 @@ var G = (function () {
     S.inf.ins.forEach(function(s){var B=bloques(box),x=B.filter(function(b){return b.sig===s.after})[0];if(!x)return;var ref=x.el.parentNode.classList.contains('two')?x.el.parentNode:x.el;
       var d=document.createElement('div');d.className=s.t==='salto'?'salto':'sep';d.dataset.sep=s.id;if(s.t==='salto'){d.innerHTML='<span>— página nueva — <button type="button" class="delsalto" data-id="'+s.id+'" title="Quitar este salto de página">✕ Quitar salto</button></span>';
         // El salto va ANTES del bloque (y de su título, si lo tiene): así el título nunca queda solo al final de una hoja
-        var p=ref.previousElementSibling;while(p&&(/^H[12]$/.test(p.tagName)||p.classList.contains('ct')||p.classList.contains('rs')))
+        var p=ref.previousElementSibling;while(p&&(/^H[12]$/.test(p.tagName)||p.classList.contains('ct')||p.classList.contains('rs')||(p.classList.contains('sep')&&p.previousElementSibling&&(/^H[12]$/.test(p.previousElementSibling.tagName)||p.previousElementSibling.classList.contains('ct')))))
           {ref=p;p=p.previousElementSibling}ref.parentNode.insertBefore(d,ref)}
       else ref.parentNode.insertBefore(d,ref.nextSibling)});
     box.querySelectorAll('[data-o]').forEach(function(el){var t=S.inf.txt[el.getAttribute('data-o')];if(t!=null)el.innerHTML=t});
@@ -992,7 +994,7 @@ var G = (function () {
       cambio(function(){asegurarFilas();for(var x=0;x<i;x++)S.inf.rows.push({car:v.n,j:v.j,js:[v.j],asig:'',n:'',m:'',a:x<a,min:null,t:null,syn:1,man:0})})});
     if(b.classList.contains('addper')){var asis=!!b.dataset.asis,JJ=S.data.jornadas;return pedir('Agregar persona '+(asis?'que asistió ':'que no asistió ')+'a '+b.dataset.car,[{k:'n',l:'Nombre completo'},{k:'m',l:'Correo',ph:'nombre@alumnos.santotomas.cl',opc:1},{k:'asig',l:'Asignatura',opc:1},{k:'j',l:'Jornada',sel:Object.keys(JJ).map(function(j){return [j,JJ[j].n]})}].concat(asis?[{k:'h',l:'Hora de ingreso',ph:'10:05',opc:1}]:[]),function(v){
       var tt=null;if(asis&&v.h){var mm=String(v.h).match(/^(\d{1,2})[:.](\d{2})$/);if(!mm)return 'Escribe la hora así: 10:05';var d0=new Date(JJ[v.j].ini);d0.setHours(+mm[1],+mm[2],0,0);tt=d0.toISOString()}
-      cambio(function(){asegurarFilas();S.inf.rows.push({car:b.dataset.car,j:v.j,js:[v.j],asig:v.asig||'',n:v.n,m:v.m||('manual-'+Date.now().toString(36)),a:asis,min:tt?(new Date(tt)-new Date(JJ[v.j].ini))/60000:null,t:tt,man:1})})})}
+      S.irA=v.n;cambio(function(){asegurarFilas();S.inf.rows.push({car:b.dataset.car,j:v.j,js:[v.j],asig:v.asig||'',n:v.n,m:v.m||('manual-'+Date.now().toString(36)),a:asis,min:tt?(new Date(tt)-new Date(JJ[v.j].ini))/60000:null,t:tt,man:1})})})}
     if(b.classList.contains('delcol'))return cambio(function(){if(d.k.indexOf('x:')===0)S.inf.cols[d.tb]=S.inf.cols[d.tb].filter(function(c){return 'x:'+c.id!==d.k});else S.inf.hide[d.tb+':'+d.k]=1});
     if(b.classList.contains('delrow'))return cambio(function(){if(d.tb==='car'){var m=grupoCar();Object.keys(m).forEach(function(raw){if(m[raw]===d.k)S.inf.outCar[raw]=1})}else if(d.tb==='jor')S.inf.outJor[d.k]=1;else if(d.k)S.inf.outM[d.k]=1})});
   $('eQuit').addEventListener('click',function(e){var b=e.target.closest('button.chip');if(!b)return;var t=b.dataset.rt,k=b.dataset.rk;

@@ -210,7 +210,8 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
           <label for="iFecha">Fecha y lugar</label><input id="iFecha">
           <label for="iRec">Recomendaciones (puedes editarlas)</label><textarea id="iRec"></textarea>
           <label for="iCom">Comentario final de la coordinadora (opcional)</label><textarea id="iCom" style="min-height:70px"></textarea>
-          <label class="chk"><input type="checkbox" id="iAnx" checked> Incluir anexo con los nombres de quienes no asistieron, por carrera</label>
+          <label class="chk"><input type="checkbox" id="iAnxA" checked> Incluir anexo con los nombres de quienes <b>asistieron</b>, por carrera</label>
+          <label class="chk"><input type="checkbox" id="iAnx" checked> Incluir anexo con los nombres de quienes <b>no asistieron</b>, por carrera</label>
           <button class="btn s" style="width:100%;margin-top:12px" id="bVista">↻ Actualizar vista previa</button>
           <p class="nota">Al presionar «Descargar PDF» se abre la ventana de impresión: elige <b>Guardar como PDF</b> como destino.</p>
         </div>
@@ -221,10 +222,11 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
           <div class="repwrap" id="vista"></div>
         </div>
       </div>
-      <div class="card" style="margin-top:14px"><h3>Lista de inasistentes para enviar a cada carrera</h3>
-        <p class="nota" style="margin-top:0">PDF aparte, firmado, con los estudiantes que no registraron ingreso. Si eliges «Todas», cada carrera empieza en una página nueva.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="aCar" style="flex:1 1 220px"></select>
-          <button class="btn s" id="aVer">Ver</button><button class="btn" id="aPdf">⬇ PDF de inasistentes</button></div>
+      <div class="card" style="margin-top:14px"><h3>Informe por carrera: quiénes asistieron y quiénes no</h3>
+        <p class="nota" style="margin-top:0">PDF aparte y firmado, para enviar a cada carrera. Usa los datos reales del registro (no las ediciones del informe). Si eliges «Todas», cada carrera empieza en una página nueva.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="aCar" style="flex:1 1 220px" aria-label="Carrera"></select>
+          <select id="aMod" style="flex:1 1 200px" aria-label="Qué incluir"><option value="ambos">Asistieron y no asistieron</option><option value="asis">Solo quienes asistieron</option><option value="aus">Solo quienes no asistieron</option></select>
+          <button class="btn s" id="aVer">Ver</button><button class="btn" id="aPdf">⬇ PDF por carrera</button></div>
       </div>
     </section>
 
@@ -682,25 +684,29 @@ var G = (function () {
   // rows: filas a usar (por defecto, los datos reales). En el anexo no se listan filas creadas o ajustadas a mano.
   function ausentes(rows){var g={};(rows||S.data.rows).forEach(function(r){if(!r.a&&(r.man||(!r.syn&&!r.aj)))(g[r.car]=g[r.car]||[]).push(r)});
     Object.keys(g).forEach(function(k){g[k].sort(function(a,b){return String(a.n).localeCompare(String(b.n),'es')})});return g}
+  function presentes(rows){var g={};(rows||S.data.rows).forEach(function(r){if(r.a&&!r.syn&&!r.aj)(g[r.car]=g[r.car]||[]).push(r)});
+    Object.keys(g).forEach(function(k){g[k].sort(function(a,b){return String(a.n).localeCompare(String(b.n),'es')})});return g}
+  function asisCar(k,rows){return (rows||S.data.rows).filter(function(r){return r.car===k&&r.a}).length}
   function totCar(k,rows){return (rows||S.data.rows).filter(function(r){return r.car===k}).length}
   function faltanCar(k,rows){return (rows||S.data.rows).filter(function(r){return r.car===k&&!r.a}).length}
   // Devuelve una lista de páginas (HTML interior); porCarrera=true empieza cada carrera en página nueva. o={rows,ed}
-  function paginasAus(cars,titulo,porCarrera,firmaHTML,o){o=o||{};var g=ausentes(o.rows),J=S.data.jornadas,CAP=33,pags=[],cur='',u=0;
+  function paginasAus(cars,titulo,porCarrera,firmaHTML,o){o=o||{};var TB=o.asis?'asi':'aus',g=o.asis?presentes(o.rows):ausentes(o.rows),J=S.data.jornadas,CAP=33,pags=[],cur='',u=0;
+    var horaI=function(r){try{return r.t?new Date(r.t).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):''}catch(e){return ''}};
     var cierra=function(){if(cur)pags.push(cur);cur='';u=0};
     var alto=function(r){return (String(r.asig||'').length>40||String(r.n||'').length>28||String(r.m||'').length>36)?1.8:1};
-    var hA=function(k){return o.rows&&S.inf.hide['aus:'+k]},dA=function(k,tx){return o.ed?'<button class="delcol" data-tb="aus" data-k="'+k+'" title="Quitar columna «'+tx+'»" aria-label="Quitar columna '+tx+'">✕</button>':''};
-    var CA=[['n','Nombre',function(r){return esc(r.n)}],['m','Correo',function(r){return esc(r.m)}],['asig','Asignatura',function(r){return esc(r.asig||'')}],['j','Jornada',function(r){return esc(J[r.j]?J[r.j].n:r.j)}]].filter(function(x){return !hA(x[0])});
-    var cp=o.rows?colsP('aus'):[],cg=(cp.length||CA.length<4)?'':'<colgroup><col style="width:6%"><col style="width:25%"><col style="width:31%"><col style="width:28%"><col style="width:10%"></colgroup>';
-    var tabla=function(filas,desde){return '<table class="aus">'+cg+'<tr><th>N°</th>'+CA.map(function(x){return '<th>'+x[1]+dA(x[0],x[1])+'</th>'}).join('')+(o.rows?thP('aus',o.ed):'')+'</tr>'+filas.map(function(r,i){return '<tr><td>'+(desde+i+1)+(o.ed?'<button class="delrow" data-tb="m" data-k="'+esc(claveF(r))+'" title="Quitar a esta persona del informe" aria-label="Quitar '+esc(r.n)+'">✕</button>':'')+'</td>'+CA.map(function(x){return '<td>'+x[2](r)+'</td>'}).join('')+(o.rows?tdP('aus',claveF(r),o.ed):'')+'</tr>'}).join('')+'</table>'};
-    var gA=o.rows&&S.inf.graf.some(function(g){return g.tb==='aus'})?graficosTabla('aus',calcInf(),J,o.ed):'';
-    cur='<h2 style="margin-top:0">'+titulo+'</h2>'+(o.ed?barraAdd('aus',true):'')+gA;u=(o.ed?3:2)+(gA?12:0);
-    if(!cars.length){cur+='<p>Todos los inscritos registraron su ingreso.</p>';cierra()}
-    cars.forEach(function(k,ci){var L=g[k]||[],i=0,F=faltanCar(k,o.rows);
+    var hA=function(k){return o.rows&&S.inf.hide[TB+':'+k]},dA=function(k,tx){return o.ed?'<button class="delcol" data-tb="'+TB+'" data-k="'+k+'" title="Quitar columna «'+tx+'»" aria-label="Quitar columna '+tx+'">✕</button>':''};
+    var CA=[['n','Nombre',function(r){return esc(r.n)}],['m','Correo',function(r){return esc(r.m)}],['asig','Asignatura',function(r){return esc(r.asig||'')}],['j','Jornada',function(r){return esc(J[r.j]?J[r.j].n:r.j)}]].concat(o.asis?[['h','Hora',horaI]]:[]).filter(function(x){return !hA(x[0])});
+    var cp=o.rows?colsP(TB):[],cg=(!cp.length&&o.asis&&CA.length===5)?'<colgroup><col style="width:5%"><col style="width:24%"><col style="width:30%"><col style="width:23%"><col style="width:9%"><col style="width:9%"></colgroup>':(cp.length||CA.length!==4)?'':'<colgroup><col style="width:6%"><col style="width:25%"><col style="width:31%"><col style="width:28%"><col style="width:10%"></colgroup>';
+    var tabla=function(filas,desde){return '<table class="aus">'+cg+'<tr><th>N°</th>'+CA.map(function(x){return '<th>'+x[1]+dA(x[0],x[1])+'</th>'}).join('')+(o.rows?thP(TB,o.ed):'')+'</tr>'+filas.map(function(r,i){return '<tr><td>'+(desde+i+1)+(o.ed?'<button class="delrow" data-tb="m" data-k="'+esc(claveF(r))+'" title="Quitar a esta persona del informe" aria-label="Quitar '+esc(r.n)+'">✕</button>':'')+'</td>'+CA.map(function(x){return '<td>'+x[2](r)+'</td>'}).join('')+(o.rows?tdP(TB,claveF(r),o.ed):'')+'</tr>'}).join('')+'</table>'};
+    var gA=!o.asis&&o.rows&&S.inf.graf.some(function(g){return g.tb==='aus'})?graficosTabla('aus',calcInf(),J,o.ed):'';
+    cur='<h2 style="margin-top:0">'+titulo+'</h2>'+(o.ed?barraAdd(TB,true,'',o.asis):'')+gA;u=(o.ed?3:2)+(gA?12:0);
+    if(!cars.length){cur+='<p>'+(o.asis?'Nadie registró su ingreso.':'Todos los inscritos registraron su ingreso.')+'</p>';cierra()}
+    cars.forEach(function(k,ci){var L=g[k]||[],i=0,F=o.asis?asisCar(k,o.rows):faltanCar(k,o.rows);
       if(ci>0&&porCarrera){cierra()}
       if(u+5>CAP)cierra();
-      cur+='<div class="ct" style="font-size:11pt;margin-top:'+(u?'4mm':'0')+'">'+esc(k)+'</div><p class="rs">'+F+' de '+totCar(k,o.rows)+' inscritos no registraron ingreso'+(F!==L.length?' (incluye ajustes manuales hechos en el informe)':'')+'.</p>';u+=3;
-      var addP=o.ed?'<div class="addbar"><button type="button" class="addper" data-car="'+esc(k)+'">＋ Agregar persona a '+esc(k)+'</button></div>':'';
-      if(!L.length){cur+='<p>Sin inasistencias.</p>'+addP;u+=o.ed?2:1;return}
+      cur+=(o.sinCt?'':'<div class="ct" style="font-size:11pt;margin-top:'+(u?'4mm':'0')+'">'+esc(k)+'</div>')+'<p class="rs">'+F+' de '+totCar(k,o.rows)+' inscritos '+(o.asis?'registraron su ingreso':'no registraron ingreso')+(F!==L.length?' (incluye ajustes manuales hechos en el informe)':'')+'.</p>';u+=3;
+      var addP=o.ed&&!o.asis?'<div class="addbar"><button type="button" class="addper" data-car="'+esc(k)+'">＋ Agregar persona a '+esc(k)+'</button></div>':'';
+      if(!L.length){cur+='<p>'+(o.asis?'Nadie de esta carrera registró ingreso.':'Sin inasistencias.')+'</p>'+addP;u+=o.ed?2:1;return}
       while(i<L.length){var trozo=[],uu=u+1;while(i+trozo.length<L.length&&(uu+alto(L[i+trozo.length])<=CAP||!trozo.length)){uu+=alto(L[i+trozo.length]);trozo.push(L[i+trozo.length])}cur+=tabla(trozo,i);u=uu;i+=trozo.length;
         if(i<L.length){cierra();cur='<div class="ct" style="font-size:11pt;margin-top:0">'+esc(k)+' (continuación)</div>';u=2}}
       if(addP){cur+=addP;u+=1}});
@@ -710,18 +716,30 @@ var G = (function () {
     var firma=d.firma?'<img src="'+d.firma+'">':'<div style="height:24mm"></div>',timbre=d.timbre?'<div class="tb"><img src="'+d.timbre+'"></div>':'';
     return '<div class="firma"><div class="f">'+firma+'<div class="nm"><b>'+esc(p.nombre)+'</b><br>'+esc(p.cargo)+'<br>'+esc(p.unidad)+'</div></div>'+timbre+'</div>'+
       (conCodigo?'<div class="ver">Código de verificación: '+conCodigo+' · Generado el '+ahora.toLocaleDateString('es-CL')+' '+ahora.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+'</div>':'')}
-  function listaAusHTML(){var d=S.data,p=d.perfil,sel=$('aCar').value,g=ausentes();
+  function listaAusHTML(){var d=S.data,p=d.perfil,sel=$('aCar').value,mod=$('aMod').value,todas={};d.rows.forEach(function(r){todas[r.car]=1});
+    var cars=sel?[sel]:Object.keys(todas).sort(),J=d.jornadas,c=calc('all'),partes='';
+    var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
+    var ftp='<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>1 / 1</span></div>';
+    cars.forEach(function(k,ci){var T=totCar(k),A=asisCar(k),pags=[];
+      var resumen='<h2 style="margin-top:0">'+esc(k)+'</h2><div class="kpis"><div><b>'+T+'</b><span>Inscritos</span></div><div><b>'+A+'</b><span>Asistieron</span></div><div><b>'+(T-A)+'</b><span>No asistieron</span></div><div><b>'+(T?pct(A/T):'–')+'</b><span>Asistencia</span></div></div>';
+      if(mod!=='aus')pags=pags.concat(paginasAus([k],'Estudiantes que asistieron',false,null,{asis:true,sinCt:true}));
+      if(mod!=='asis')pags=pags.concat(paginasAus([k],'Estudiantes que no asistieron',false,null,{sinCt:true}));
+      if(ci>0)partes+='<section class="pg">'+hd+'<div class="salto"></div>'+ftp+'</section>';
+      pags.forEach(function(x,i){partes+='<section class="pg">'+hd+(i===0?resumen:'')+x+ftp+'</section>'})});
+    partes+='<section class="pg">'+hd+bloqueFirma(codigo(c))+ftp+'</section>';
+    return repaginar(partes).html}
+  function listaAusHTML_viejo(){var d=S.data,p=d.perfil,sel=$('aCar').value,g=ausentes();
     var cars=sel?[sel]:Object.keys(g).sort();
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
     var pags=paginasAus(cars,'Estudiantes que no asistieron'+(sel?' — '+esc(sel):' por carrera'),!sel,bloqueFirma(codigo(calc('all'))));
     return pags.map(function(x,i){return '<section class="pg">'+hd+x+'<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>'+(i+1)+' / '+pags.length+'</span></div></section>'}).join('')}
-  function llenarCarreras(){var g=ausentes(),s=$('aCar'),v=s.value;s.innerHTML='<option value="">Todas las carreras</option>'+Object.keys(g).sort().map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+g[k].length+')</option>'}).join('');s.value=v}
+  function llenarCarreras(){var s=$('aCar'),v=s.value,todas={};S.data.rows.forEach(function(r){todas[r.car]=1});s.innerHTML='<option value="">Todas las carreras</option>'+Object.keys(todas).sort().map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+' ('+asisCar(k)+' de '+totCar(k)+' asistieron)</option>'}).join('');s.value=v}
   function imprimir(html,nombre){var pr=$('print');pr.innerHTML=html;var t0=document.title;document.title=nombre;var imgs=pr.querySelectorAll('img'),n=imgs.length,listo=function(){setTimeout(function(){window.print();setTimeout(function(){document.title=t0},500)},150)};
     if(!n)return listo();var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)listo()}else i.onload=i.onerror=function(){if(++k===n)listo()}})}
 
   // ---------- modelo editable del informe (no toca la planilla: solo lo que se muestra en el informe) ----------
-  function modeloNuevo(){return {rows:null,outCar:{},outJor:{},outM:{},hide:{},tipos:{},txt:{},del:[],cols:{car:[],jor:[],aus:[]},cel:{},ins:[],graf:[]}}
-  function completarModelo(m){var n=modeloNuevo();for(var k in n)if(m[k]==null)m[k]=n[k];['car','jor','aus'].forEach(function(x){if(!m.cols[x])m.cols[x]=[]});return m}
+  function modeloNuevo(){return {rows:null,outCar:{},outJor:{},outM:{},hide:{},tipos:{},txt:{},del:[],cols:{car:[],jor:[],aus:[],asi:[]},cel:{},ins:[],graf:[]}}
+  function completarModelo(m){var n=modeloNuevo();for(var k in n)if(m[k]==null)m[k]=n[k];['car','jor','aus','asi'].forEach(function(x){if(!m.cols[x])m.cols[x]=[]});return m}
   S.inf=(function(){try{var m=JSON.parse(get('adm:infM')||'null');return m&&m.txt?completarModelo(m):modeloNuevo()}catch(e){return modeloNuevo()}})();
   function guardarModelo(){put('adm:infM',JSON.stringify(S.inf))}
   function claveF(r){return (r.m||'')+'|'+(r.j||'')+'|'+(r.asig||'')}
@@ -757,7 +775,7 @@ var G = (function () {
   function thP(tb,ed){return colsP(tb).map(function(c){return '<th class="cc"'+(ed?' contenteditable="true" data-cc="h|'+tb+'|'+c.id+'"':'')+'>'+esc(c.t)+'</th>'}).join('')}
   function thPdel(tb,ed){return ed?colsP(tb).map(function(c){return '<button class="delcol" data-tb="'+tb+'" data-k="x:'+c.id+'" title="Quitar columna «'+esc(c.t)+'»" aria-label="Quitar columna '+esc(c.t)+'">✕ '+esc(c.t)+'</button>'}).join(''):''}
   function tdP(tb,rk,ed){return colsP(tb).map(function(c){var k=tb+'|'+rk+'|'+c.id,v=S.inf.cel[k]||'';return '<td class="cc"'+(ed?' contenteditable="true" data-cc="c|'+esc(k)+'"':'')+'>'+esc(v)+'</td>'}).join('')}
-  function barraAdd(tb,ed,extra){if(!ed)return '';return '<div class="addbar">'+(extra||'')+'<button type="button" class="addcol" data-tb="'+tb+'">＋ Agregar columna</button><button type="button" class="addgraf" data-tb="'+tb+'">＋ Agregar gráfico</button>'+thPdel(tb,ed)+'</div>'}
+  function barraAdd(tb,ed,extra,sinGraf){if(!ed)return '';return '<div class="addbar">'+(extra||'')+'<button type="button" class="addcol" data-tb="'+tb+'">＋ Agregar columna</button>'+(sinGraf?'':'<button type="button" class="addgraf" data-tb="'+tb+'">＋ Agregar gráfico</button>')+thPdel(tb,ed)+'</div>'}
   // ---------- gráficos agregados a una tabla (se recalculan con los datos de esa tabla) ----------
   function medidasU(tb){if(tb==='aus')return [['car','Inasistentes por carrera'],['jor','Inasistentes por jornada'],['asig','Inasistentes por asignatura']];
     return [['pct','% de asistencia'],['i','Inscritos'],['a','Asistentes'],['no','No asistieron'],['ap','Asistieron y no asistieron']].concat(colsP(tb).map(function(c){return ['x:'+c.id,'Columna «'+c.t+'» (números)']}))}
@@ -793,7 +811,9 @@ var G = (function () {
     var nu=function(tb,k,f,v,t){return ed?'<input class="num" type="number" min="0" step="1" data-tb="'+tb+'" data-k="'+esc(k)+'" data-f="'+f+'" value="'+v+'" aria-label="'+esc(t)+'">':v};
     var th=function(tb,col,t){return hid(tb,col)?'':'<th>'+t+dc(tb,col,t)+'</th>'},td=function(tb,col,x){return hid(tb,col)?'':'<td>'+x+'</td>'};
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
-    var anx=$('iAnx').checked?paginasAus(Object.keys(ausentes(filas)).sort(),'Anexo. Estudiantes que no asistieron, por carrera',false,null,{rows:filas,ed:ed}):[],T=4+anx.length;
+    var dosA=$('iAnx').checked&&$('iAnxA').checked;
+    var anxA=$('iAnxA').checked?paginasAus(Object.keys(presentes(filas)).sort(),'Anexo'+(dosA?' A':'')+'. Estudiantes que asistieron, por carrera',false,null,{rows:filas,ed:ed,asis:true}):[];
+    var anx=anxA.concat($('iAnx').checked?paginasAus(Object.keys(ausentes(filas)).sort(),'Anexo'+(dosA?' B':'')+'. Estudiantes que no asistieron, por carrera',false,null,{rows:filas,ed:ed}):[]),T=4+anx.length;
     var ft=function(n){return '<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>'+n+' / '+T+'</span></div>'};
     var car=Object.keys(c.car).sort().map(function(k,i){var v=c.car[k];return '<tr><td>'+dr('car',k,k)+'<i style="background:'+G.colCar(k,i)+'"></i>'+esc(k)+'</td>'+td('car','i',nu('car',k,'i',v[1],'Inscritos '+k))+td('car','a',nu('car',k,'a',v[0],'Asistentes '+k))+td('car','p','<b>'+pct(v[0]/v[1])+'</b>')+(modo?tdP('car',k,ed):'')+'</tr>'}).join('');
     var jor=Object.keys(J).filter(function(k){return !(modo&&M.outJor[k])}).map(function(k){var v=c.jor[k]||[0,0];return '<tr><td>'+dr('jor',k,J[k].n)+esc(J[k].n)+'</td>'+td('jor','f',esc(J[k].d))+td('jor','i',nu('jor',k,'i',v[1],'Inscritos '+J[k].n))+td('jor','a',nu('jor',k,'a',v[0],'Asistentes '+J[k].n))+td('jor','p','<b>'+(v[1]?pct(v[0]/v[1]):'–')+'</b>')+(modo?tdP('jor',k,ed):'')+'</tr>'}).join('');
@@ -919,11 +939,11 @@ var G = (function () {
     bloques(v).forEach(function(x){x.el.classList.add('blk');x.el.setAttribute('data-sig',x.sig)});var qb=document.createElement('div');qb.id='qBtn';qb.innerHTML='<button type="button" class="del" data-q="esp" title="Agregar un espacio debajo">＋ Espacio</button><button type="button" class="del" data-q="salto" title="Este bloque (con su título) empieza en una página nueva">⤒ Página nueva aquí</button><button type="button" class="del rojo" data-q="del">✕ Quitar</button>';v.appendChild(qb);
     escalar();estadoEdit();pintarQuitados();v.scrollTop=sc;$('eDes').disabled=!S.hist.length;
     if(foco){var n=v.querySelector('input.num[data-tb="'+foco[0]+'"][data-k="'+foco[1].replace(/"/g,'\\"')+'"][data-f="'+foco[2]+'"]');if(n)n.focus({preventScroll:true})}}
-  var NOMG={sankey:'Flujo de asistencia',heat:'Llegadas por bloque',ecdf:'Curva acumulada',ic:'Asistencia por carrera y jornada',pchart:'Asistencia por asignatura',pareto:'Intentos rechazados',sup:'Ingresos por supervisor'},NOMC={i:'Inscritos',a:'Asistentes',p:'%',f:'Fecha y hora',n:'Nombre',m:'Correo',asig:'Asignatura',j:'Jornada'};
+  var NOMG={sankey:'Flujo de asistencia',heat:'Llegadas por bloque',ecdf:'Curva acumulada',ic:'Asistencia por carrera y jornada',pchart:'Asistencia por asignatura',pareto:'Intentos rechazados',sup:'Ingresos por supervisor'},NOMC={i:'Inscritos',a:'Asistentes',p:'%',f:'Fecha y hora',n:'Nombre',m:'Correo',asig:'Asignatura',j:'Jornada',h:'Hora de ingreso'};
   function pintarQuitados(){var M=S.inf,ch=[],J=S.data.jornadas;
     Object.keys(M.outCar).forEach(function(k){ch.push(['car',k,k])});Object.keys(M.outJor).forEach(function(k){ch.push(['jor',k,J[k]?J[k].n:k])});
     var nm=Object.keys(M.outM).length;if(nm)ch.push(['m','*',nm+(nm===1?' persona':' personas')]);
-    Object.keys(M.hide).forEach(function(k){var p=k.split(':');ch.push(['col',k,'Columna '+NOMC[p[1]]+(p[0]==='jor'?' (jornadas)':p[0]==='aus'?' (anexo)':'')])});
+    Object.keys(M.hide).forEach(function(k){var p=k.split(':');ch.push(['col',k,'Columna '+NOMC[p[1]]+(p[0]==='jor'?' (jornadas)':p[0]==='aus'?' (inasistentes)':p[0]==='asi'?' (asistentes)':'')])});
     M.del.forEach(function(s){ch.push(['blk',s,s.indexOf('g:')===0?'Gráfico: '+(NOMG[s.slice(2)]||s):'«'+s.slice(2).replace(/#\d+$/,'').replace(/\u0001\d+$/,'').slice(0,28)+'…»'])});
     $('eQuit').innerHTML=ch.length?'<span>Quitado del informe (clic para devolver):</span>'+ch.map(function(x){return '<button type="button" class="chip" data-rt="'+x[0]+'" data-rk="'+esc(x[1])+'">'+esc(x[2])+' ↶</button>'}).join(''):''}
   function editar(){if(S.editando)return;if($('v-inf').classList.contains('hidden'))return;S.editando=true;S.inf0=JSON.stringify(S.inf);S.hist=[];editarPintar();$('eBar').scrollIntoView({behavior:'smooth',block:'nearest'})}
@@ -976,10 +996,10 @@ var G = (function () {
   function vista(){avisoFirma();if(S.editando)return;var v=$('vista');v.innerHTML=S.edit?desempacar(S.edit):informeHTML();estadoEdit();escalar()}
   $('bVista').onclick=vista;
   $('bPdf').onclick=function(){if(S.editando)terminar();imprimir(informeFinal(),'Informe de asistencia')};
-  $('iAnx').onchange=function(){if(S.editando)editarPintar();else vista()};
+  $('iAnx').onchange=$('iAnxA').onchange=function(){if(S.editando)editarPintar();else vista()};
   function vistaAus(){var v=$('vista');v.innerHTML=listaAusHTML();var w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'});v.scrollIntoView({behavior:'smooth'})}
   $('aVer').onclick=vistaAus;
-  $('aPdf').onclick=function(){var s=$('aCar').value;imprimir(listaAusHTML(),'Inasistentes'+(s?' - '+s:' por carrera'))};
+  $('aPdf').onclick=function(){var s=$('aCar').value;imprimir(listaAusHTML(),'Asistencia'+(s?' - '+s:' por carrera'))};
   window.addEventListener('resize',function(){if($('v-inf').classList.contains('hidden'))return;if(S.editando)escalar();else vista()});
 
   // ---------- firma y timbre ----------

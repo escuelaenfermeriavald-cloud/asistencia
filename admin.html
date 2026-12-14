@@ -229,6 +229,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
       </div>
       <div class="card" style="margin-top:14px"><h3>Informe por carrera: quiénes asistieron y quiénes no</h3>
         <p class="nota" style="margin-top:0">PDF aparte y firmado, para enviar a cada carrera. Si eliges «Todas», cada carrera empieza en una página nueva.</p>
+        <label class="chk" style="margin:0 0 6px"><input type="checkbox" id="aGen" checked><span>Empezar con el <b>informe general</b> (portada, resumen, gráficos, hallazgos y firma) y después el detalle de la carrera</span></label>
         <label class="chk" style="margin:0 0 6px"><input type="checkbox" id="aGraf" checked><span>Incluir gráficos de cada carrera (asistencia, jornadas, asignaturas y hora de llegada)</span></label>
         <label class="chk" style="margin:0 0 10px"><input type="checkbox" id="aEd"><span>Usar los cambios de mi informe editado (personas agregadas o quitadas, números ajustados, columnas y nombres corregidos)</span></label>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="aCar" style="flex:1 1 220px" aria-label="Carrera"></select>
@@ -724,7 +725,7 @@ var G = (function () {
     return '<div class="firma"><div class="f">'+firma+'<div class="nm"><b>'+esc(p.nombre)+'</b><br>'+esc(p.cargo)+'<br>'+esc(p.unidad)+'</div></div>'+timbre+'</div>'+
       (conCodigo?'<div class="ver">Código de verificación: '+conCodigo+' · Generado el '+ahora.toLocaleDateString('es-CL')+' '+ahora.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+'</div>':'')}
   // ¿El informe por carrera usa las ediciones del informe general?
-  function hayEdInf(){var M=S.inf;return !!(M&&(M.rows||Object.keys(M.outCar).length||Object.keys(M.outJor).length||Object.keys(M.outM).length||Object.keys(M.hide).length||Object.keys(M.txt).length||Object.keys(M.cel).length||['aus','asi'].some(function(k){return (M.cols[k]||[]).length})))}
+  function hayEdInf(){var M=S.inf;if(!M)return false;var a=JSON.parse(JSON.stringify(M)),n=modeloNuevo();return JSON.stringify(completarModelo(a))!==JSON.stringify(completarModelo(n))}
   function usaEdCar(){var ch=$('aEd');return !!(ch&&ch.checked&&(hayEdInf()||S.inf.delCar.length||S.inf.insCar.length||Object.keys(S.inf.txtCar).length))}
   function fuenteCar(){return usaEdCar()?filasInf():S.data.rows}
   function carrerasDe(src){var o={};src.forEach(function(r){o[r.car]=1});return Object.keys(o).sort()}
@@ -750,7 +751,10 @@ var G = (function () {
   function graficosCarrera(k,R,ed){if(!$('aGraf')||!$('aGraf').checked)return '';var celda=function(base){var tipo=S.inf.tiposCar[base]||GC[base].def,d=datosCarG(base,k,R),ck='k:'+base+'|'+k;
       return '<div><div class="ct">'+GC[base].t+'</div><div class="chartw" data-ck="'+esc(ck)+'">'+(ed?'<div class="cgbar" contenteditable="false"><button type="button" class="cgb" data-ck="'+esc(ck)+'">▦ Cambiar gráfico</button><div class="cgo hidden"></div></div>':'')+G.alt(d,tipo)+'</div><p class="ex">'+esc(explicaCarG(base,d))+'</p></div>'};
     return '<h2>Gráficos de '+esc(k)+'</h2><div class="two">'+celda('dona')+celda('jor')+'</div><div class="two">'+celda('asig')+celda('lleg')+'</div>'}
-  function listaCarDoc(ed){var d=S.data,p=d.perfil,sel=$('aCar').value,mod=$('aMod').value,R=filasInf(),cars=sel?[sel]:carrerasDe(R),c=calcInf(),partes='';
+  // Primera parte del informe general (portada, resumen, gráficos, hallazgos, recomendaciones y firma), sin los anexos
+  function generalSinAnexos(orig){if(!$('aGen')||!$('aGen').checked)return '';var a=$('iAnx').checked,b=$('iAnxA').checked;$('iAnx').checked=false;$('iAnxA').checked=false;
+    try{return orig?informeHTML():finalDesde('gen')}finally{$('iAnx').checked=a;$('iAnxA').checked=b}}
+  function listaCarDoc(ed){var d=S.data,p=d.perfil,sel=$('aCar').value,mod=$('aMod').value,R=filasInf(),cars=sel?[sel]:carrerasDe(R),c=calcInf(),partes=generalSinAnexos(false),conGen=!!partes;
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
     var ftp='<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>1 / 1</span></div>';
     var nu=function(k,f,v,tx){return ed?'<input class="num" type="number" min="0" step="1" data-tb="carr" data-k="'+esc(k)+'" data-f="'+f+'" value="'+v+'" aria-label="'+tx+' '+esc(k)+'">':v};
@@ -758,21 +762,21 @@ var G = (function () {
       var resumen='<h2 style="margin-top:0">'+esc(k)+'</h2><div class="kpis"><div><b>'+nu(k,'i',T,'Inscritos')+'</b><span>Inscritos</span></div><div><b>'+nu(k,'a',A,'Asistieron')+'</b><span>Asistieron</span></div><div><b>'+(T-A)+'</b><span>No asistieron</span></div><div><b>'+(T?pct(A/T):'–')+'</b><span>Asistencia</span></div></div>'+graficosCarrera(k,R,ed);
       if(mod!=='aus')pags=pags.concat(paginasAus([k],'Estudiantes que asistieron',false,null,{asis:true,sinCt:true,rows:R,ed:ed}));
       if(mod!=='asis')pags=pags.concat(paginasAus([k],'Estudiantes que no asistieron',false,null,{sinCt:true,rows:R,ed:ed}));
-      if(ci>0)partes+='<section class="pg">'+hd+'<div class="salto"></div>'+ftp+'</section>';
+      if(ci>0||conGen)partes+='<section class="pg">'+hd+'<div class="salto"></div>'+ftp+'</section>';
       pags.forEach(function(x,i){partes+='<section class="pg">'+hd+(i===0?resumen:'')+x+ftp+'</section>'})});
-    partes+='<section class="pg">'+hd+bloqueFirma(codigo(c))+ftp+'</section>';
+    if(!conGen)partes+='<section class="pg">'+hd+bloqueFirma(codigo(c))+ftp+'</section>';
     return partes}
   function listaAusHTML(){if(usaEdCar())return finalDesde('car');var d=S.data,p=d.perfil,sel=$('aCar').value,mod=$('aMod').value,ed=false,src=S.data.rows,R=undefined;
-    var cars=sel?[sel]:carrerasDe(src),J=d.jornadas,c=ed?calcInf():calc('all'),partes='';
+    var cars=sel?[sel]:carrerasDe(src),J=d.jornadas,c=ed?calcInf():calc('all'),partes=generalSinAnexos(true),conGen=!!partes;
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
     var ftp='<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>1 / 1</span></div>';
     cars.forEach(function(k,ci){var T=totCar(k,R),A=asisCar(k,R),pags=[];
       var resumen='<h2 style="margin-top:0">'+esc(k)+'</h2><div class="kpis"><div><b>'+T+'</b><span>Inscritos</span></div><div><b>'+A+'</b><span>Asistieron</span></div><div><b>'+(T-A)+'</b><span>No asistieron</span></div><div><b>'+(T?pct(A/T):'–')+'</b><span>Asistencia</span></div></div>'+graficosCarrera(k,R,false);
       if(mod!=='aus')pags=pags.concat(paginasAus([k],'Estudiantes que asistieron',false,null,{asis:true,sinCt:true,rows:R}));
       if(mod!=='asis')pags=pags.concat(paginasAus([k],'Estudiantes que no asistieron',false,null,{sinCt:true,rows:R}));
-      if(ci>0)partes+='<section class="pg">'+hd+'<div class="salto"></div>'+ftp+'</section>';
+      if(ci>0||conGen)partes+='<section class="pg">'+hd+'<div class="salto"></div>'+ftp+'</section>';
       pags.forEach(function(x,i){partes+='<section class="pg">'+hd+(i===0?resumen:'')+x+ftp+'</section>'})});
-    partes+='<section class="pg">'+hd+bloqueFirma(codigo(c))+ftp+'</section>';
+    if(!conGen)partes+='<section class="pg">'+hd+bloqueFirma(codigo(c))+ftp+'</section>';
     if(ed)partes=aplicarTxtCar(partes);
     return repaginar(partes).html}
   function listaAusHTML_viejo(){var d=S.data,p=d.perfil,sel=$('aCar').value,g=ausentes();
@@ -1078,7 +1082,7 @@ var G = (function () {
   function vistaAus(){var v=$('vista');v.innerHTML=listaAusHTML();var w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'});v.scrollIntoView({behavior:'smooth'})}
   $('aVer').onclick=vistaAus;
   $('aEd').onchange=function(){this.dataset.tocado=1;llenarCarreras()};
-  $('aGraf').onchange=function(){if(S.editando&&S.docAct==='car')editarPintar()};
+  $('aGraf').onchange=$('aGen').onchange=function(){if(S.editando&&S.docAct==='car')editarPintar()};
   $('aEdit').onclick=function(){if(S.editando)return;S.docAct='car';editar();$('eBar').scrollIntoView({behavior:'smooth',block:'nearest'})};
   $('aPdf').onclick=function(){var s=$('aCar').value;imprimir(listaAusHTML(),'Asistencia'+(s?' - '+s:' por carrera'))};
   window.addEventListener('resize',function(){if($('v-inf').classList.contains('hidden'))return;if(S.editando)escalar();else vista()});

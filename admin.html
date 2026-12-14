@@ -229,6 +229,7 @@ canvas#lienzo{width:100%;height:220px;border:2px dashed #9aa7aa;border-radius:12
       </div>
       <div class="card" style="margin-top:14px"><h3>Informe por carrera: quiénes asistieron y quiénes no</h3>
         <p class="nota" style="margin-top:0">PDF aparte y firmado, para enviar a cada carrera. Si eliges «Todas», cada carrera empieza en una página nueva.</p>
+        <label class="chk" style="margin:0 0 6px"><input type="checkbox" id="aGraf" checked><span>Incluir gráficos de cada carrera (asistencia, jornadas, asignaturas y hora de llegada)</span></label>
         <label class="chk" style="margin:0 0 10px"><input type="checkbox" id="aEd"><span>Usar los cambios de mi informe editado (personas agregadas o quitadas, números ajustados, columnas y nombres corregidos)</span></label>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="aCar" style="flex:1 1 220px" aria-label="Carrera"></select>
           <select id="aMod" style="flex:1 1 200px" aria-label="Qué incluir"><option value="ambos">Asistieron y no asistieron</option><option value="asis">Solo quienes asistieron</option><option value="aus">Solo quienes no asistieron</option></select>
@@ -731,12 +732,30 @@ var G = (function () {
   function aplicarTxtCar(html){var T=S.inf.txt,ks=Object.keys(T);if(!ks.length)return html;var box=document.createElement('div');box.innerHTML=html;
     var cand=[].slice.call(box.querySelectorAll('td,th,p,h2,.ct')),porTexto={};cand.forEach(function(el){(porTexto[el.innerHTML]=porTexto[el.innerHTML]||[]).push(el)});
     ks.forEach(function(k){var o=k.split('\u0001')[0],L=porTexto[o];if(L&&L.length===1)L[0].innerHTML=T[k]});return box.innerHTML}
+  // ---------- gráficos del informe por carrera ----------
+  var GC={dona:{t:'Asistieron y no asistieron',def:'dona',op:['dona','hbar','col','tabla']},jor:{t:'Asistencia por jornada',def:'apil',op:['apil','col','hbar','punto','tabla']},
+    asig:{t:'% de asistencia por asignatura',def:'hbar',op:['hbar','col','punto','icon','tabla']},lleg:{t:'Hora de llegada (bloques de 5 minutos)',def:'col',op:['col','apil','linea','punto','tabla']}};
+  function datosCarG(base,k,R){var J=jornadasInf(),L=(R||S.data.rows).filter(function(r){return r.car===k}),A=L.filter(function(r){return r.a}).length,d;
+    if(base==='dona')d={cats:['Asistieron','No asistieron'],fmt:'n',catCol:['#0B4A3F','#c9d1d3'],series:[{n:'Estudiantes',c:'#0B4A3F',v:[A,L.length-A]}]};
+    else if(base==='jor'){var js=Object.keys(J).filter(function(j){return L.some(function(r){return r.j===j})});d={cats:js.map(function(j){return J[j].n}),fmt:'n',series:[{n:'Asistieron',c:'#0B4A3F',v:js.map(function(j){return L.filter(function(r){return r.j===j&&r.a}).length})},{n:'No asistieron',c:'#c9d1d3',v:js.map(function(j){return L.filter(function(r){return r.j===j&&!r.a}).length})}]}}
+    else if(base==='asig'){var G2={};L.forEach(function(r){var a=r.asig||'Sin asignatura';G2[a]=G2[a]||[0,0];G2[a][1]++;if(r.a)G2[a][0]++});var as=Object.keys(G2).sort(function(x,y){return G2[y][0]/G2[y][1]-G2[x][0]/G2[x][1]});d={cats:as,fmt:'%',series:[{n:'% asistencia',c:'#0B4A3F',v:as.map(function(a){return G2[a][0]/G2[a][1]})}]}}
+    else{var b=[];for(var m=-25;m<=45;m+=5)b.push(m);var js2=Object.keys(J).filter(function(j){return L.some(function(r){return r.j===j&&r.min!=null})});
+      d={cats:b.map(function(m){return (m>0?'+':'')+m}),fmt:'n',series:js2.map(function(j){var c2=b.map(function(){return 0});L.forEach(function(r){if(r.j===j&&r.min!=null){var x=Math.floor(Math.max(-25,Math.min(49.9,r.min))/5)*5;c2[(x+25)/5]++}});return {n:J[j].n,c:G.JC[j]||'#0B4A3F',v:c2}})}}
+    d.W=480;return d}
+  function explicaCarG(base,d){if(!d.cats.length||!d.series.length)return 'Sin datos para este gráfico.';var s=d.series;
+    if(base==='dona'){var A=s[0].v[0],N=s[0].v[1],T=A+N;return 'De '+T+' inscritos, '+A+' asistieron ('+(T?pct(A/T):'–')+') y '+N+' no asistieron.'}
+    if(base==='jor'){var m=s[0].v.map(function(a,i){var t2=a+s[1].v[i];return t2?a/t2:0}),i1=m.indexOf(Math.max.apply(null,m));return 'Cada barra es una jornada: la parte de color son quienes asistieron y la gris quienes no. Mejor asistencia: '+d.cats[i1]+' ('+pct(m[i1])+').'}
+    if(base==='asig'){var v=s[0].v;return 'Porcentaje de estudiantes de cada asignatura que registró su ingreso. Mayor: '+d.cats[0]+' ('+pct(v[0])+')'+(d.cats.length>1?'; menor: '+d.cats[d.cats.length-1]+' ('+pct(v[v.length-1])+')':'')+'.'}
+    var tot=d.cats.map(function(c,i){return s.reduce(function(a,x){return a+x.v[i]},0)}),im=tot.indexOf(Math.max.apply(null,tot));return 'Cuántos estudiantes ingresaron en cada bloque de 5 minutos, contados desde la hora de inicio de su jornada. La mayor llegada fue entre '+d.cats[im]+' y '+(parseInt(d.cats[im],10)+5)+' minutos.'}
+  function graficosCarrera(k,R,ed){if(!$('aGraf')||!$('aGraf').checked)return '';var celda=function(base){var tipo=S.inf.tiposCar[base]||GC[base].def,d=datosCarG(base,k,R),ck='k:'+base+'|'+k;
+      return '<div><div class="ct">'+GC[base].t+'</div><div class="chartw" data-ck="'+esc(ck)+'">'+(ed?'<div class="cgbar" contenteditable="false"><button type="button" class="cgb" data-ck="'+esc(ck)+'">▦ Cambiar gráfico</button><div class="cgo hidden"></div></div>':'')+G.alt(d,tipo)+'</div><p class="ex">'+esc(explicaCarG(base,d))+'</p></div>'};
+    return '<h2>Gráficos de '+esc(k)+'</h2><div class="two">'+celda('dona')+celda('jor')+'</div><div class="two">'+celda('asig')+celda('lleg')+'</div>'}
   function listaCarDoc(ed){var d=S.data,p=d.perfil,sel=$('aCar').value,mod=$('aMod').value,R=filasInf(),cars=sel?[sel]:carrerasDe(R),c=calcInf(),partes='';
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
     var ftp='<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>1 / 1</span></div>';
     var nu=function(k,f,v,tx){return ed?'<input class="num" type="number" min="0" step="1" data-tb="carr" data-k="'+esc(k)+'" data-f="'+f+'" value="'+v+'" aria-label="'+tx+' '+esc(k)+'">':v};
     cars.forEach(function(k,ci){var T=totCar(k,R),A=asisCar(k,R),pags=[];
-      var resumen='<h2 style="margin-top:0">'+esc(k)+'</h2><div class="kpis"><div><b>'+nu(k,'i',T,'Inscritos')+'</b><span>Inscritos</span></div><div><b>'+nu(k,'a',A,'Asistieron')+'</b><span>Asistieron</span></div><div><b>'+(T-A)+'</b><span>No asistieron</span></div><div><b>'+(T?pct(A/T):'–')+'</b><span>Asistencia</span></div></div>';
+      var resumen='<h2 style="margin-top:0">'+esc(k)+'</h2><div class="kpis"><div><b>'+nu(k,'i',T,'Inscritos')+'</b><span>Inscritos</span></div><div><b>'+nu(k,'a',A,'Asistieron')+'</b><span>Asistieron</span></div><div><b>'+(T-A)+'</b><span>No asistieron</span></div><div><b>'+(T?pct(A/T):'–')+'</b><span>Asistencia</span></div></div>'+graficosCarrera(k,R,ed);
       if(mod!=='aus')pags=pags.concat(paginasAus([k],'Estudiantes que asistieron',false,null,{asis:true,sinCt:true,rows:R,ed:ed}));
       if(mod!=='asis')pags=pags.concat(paginasAus([k],'Estudiantes que no asistieron',false,null,{sinCt:true,rows:R,ed:ed}));
       if(ci>0)partes+='<section class="pg">'+hd+'<div class="salto"></div>'+ftp+'</section>';
@@ -748,7 +767,7 @@ var G = (function () {
     var hd='<div class="hd"><div><img src="'+IMG.banner+'"><div class="crr">Creado por Clara V. Rodas Kürten</div></div><span>'+esc($('iTit').value)+'<br>'+esc($('iSub').value)+'</span></div>';
     var ftp='<div class="ft"><span>'+esc(p.unidad||'Facultad de Salud')+'</span><span>1 / 1</span></div>';
     cars.forEach(function(k,ci){var T=totCar(k,R),A=asisCar(k,R),pags=[];
-      var resumen='<h2 style="margin-top:0">'+esc(k)+'</h2><div class="kpis"><div><b>'+T+'</b><span>Inscritos</span></div><div><b>'+A+'</b><span>Asistieron</span></div><div><b>'+(T-A)+'</b><span>No asistieron</span></div><div><b>'+(T?pct(A/T):'–')+'</b><span>Asistencia</span></div></div>';
+      var resumen='<h2 style="margin-top:0">'+esc(k)+'</h2><div class="kpis"><div><b>'+T+'</b><span>Inscritos</span></div><div><b>'+A+'</b><span>Asistieron</span></div><div><b>'+(T-A)+'</b><span>No asistieron</span></div><div><b>'+(T?pct(A/T):'–')+'</b><span>Asistencia</span></div></div>'+graficosCarrera(k,R,false);
       if(mod!=='aus')pags=pags.concat(paginasAus([k],'Estudiantes que asistieron',false,null,{asis:true,sinCt:true,rows:R}));
       if(mod!=='asis')pags=pags.concat(paginasAus([k],'Estudiantes que no asistieron',false,null,{sinCt:true,rows:R}));
       if(ci>0)partes+='<section class="pg">'+hd+'<div class="salto"></div>'+ftp+'</section>';
@@ -767,7 +786,7 @@ var G = (function () {
     if(!n)return listo();var k=0;imgs.forEach(function(i){if(i.complete){if(++k===n)listo()}else i.onload=i.onerror=function(){if(++k===n)listo()}})}
 
   // ---------- modelo editable del informe (no toca la planilla: solo lo que se muestra en el informe) ----------
-  function modeloNuevo(){return {rows:null,outCar:{},outJor:{},outM:{},hide:{},tipos:{},txt:{},del:[],cols:{car:[],jor:[],aus:[],asi:[]},cel:{},ins:[],graf:[],jorX:{},extra:{hal:[],rec:[]},delCar:[],insCar:[],txtCar:{}}}
+  function modeloNuevo(){return {rows:null,outCar:{},outJor:{},outM:{},hide:{},tipos:{},txt:{},del:[],cols:{car:[],jor:[],aus:[],asi:[]},cel:{},ins:[],graf:[],jorX:{},extra:{hal:[],rec:[]},delCar:[],insCar:[],txtCar:{},tiposCar:{}}}
   function completarModelo(m){var n=modeloNuevo();for(var k in n)if(m[k]==null)m[k]=n[k];['car','jor','aus','asi'].forEach(function(x){if(!m.cols[x])m.cols[x]=[]});return m}
   S.inf=(function(){try{var m=JSON.parse(get('adm:infM')||'null');return m&&m.txt?completarModelo(m):modeloNuevo()}catch(e){return modeloNuevo()}})();
   function guardarModelo(){put('adm:infM',JSON.stringify(S.inf))}
@@ -995,6 +1014,7 @@ var G = (function () {
   function deshacer(){var a=S.hist.pop();if(a){var tx=S.inf.txt,ce=S.inf.cel;S.inf=completarModelo(JSON.parse(a));S.inf.txt=tx;S.inf.cel=ce;guardarModelo();editarPintar()}}
   function abrirOpciones(btn){var k=btn.dataset.ck,box=btn.nextElementSibling,ab=!box.classList.contains('hidden');document.querySelectorAll('#vista .cgo').forEach(function(x){x.classList.add('hidden')});if(ab)return;
     var c=calcInf(),J=jornadasInf(),act=S.inf.tipos[k]||'orig';
+    if(k.indexOf('k:')===0){var bs=k.slice(2).split('|')[0],kc=k.slice(3+bs.length),dK=datosCarG(bs,kc,filasInf()),aK=S.inf.tiposCar[bs]||GC[bs].def;box.innerHTML='<div class="cgt">Elige cómo mostrar este gráfico (se aplica a todas las carreras)</div><div class="cgg">'+GC[bs].op.map(function(t){return '<button type="button" class="cgopt'+(t===aK?' on':'')+'" data-ck="'+esc(k)+'" data-t="'+t+'"><span class="mini">'+G.alt(dK,t)+'</span>'+G.TIPOS[t]+'</button>'}).join('')+'</div>';box.classList.remove('hidden');return}
     if(k.indexOf('u:')===0){var g=grafU(k),dU=datosU(g,c,J);box.innerHTML='<div class="cgt">Elige cómo mostrar este gráfico</div><div class="cgg">'+opcU(g).map(function(t){return '<button type="button" class="cgopt'+(t===g.tipo?' on':'')+'" data-ck="'+k+'" data-t="'+t+'"><span class="mini">'+G.alt(dU,t)+'</span>'+G.TIPOS[t]+'</button>'}).join('')+'</div>';box.classList.remove('hidden');return}
     box.innerHTML='<div class="cgt">Elige cómo mostrar este gráfico</div><div class="cgg">'+['orig'].concat(OPC[k]).map(function(t){return '<button type="button" class="cgopt'+(t===act?' on':'')+'" data-ck="'+k+'" data-t="'+t+'"><span class="mini">'+grafSvg(k,c,J,t)+'</span>'+(t==='orig'?ORIG[k]:G.TIPOS[t])+'</button>'}).join('')+'</div>';box.classList.remove('hidden')}
   function terminar(){if(!S.editando)return;if(S.docAct==='car'){S.editando=false;S.docAct='gen';guardarModelo();estadoEdit();$('aEd').checked=true;$('aEd').dataset.tocado=1;llenarCarreras();vistaAus();return}var c=$('vista').cloneNode(true);
@@ -1017,7 +1037,7 @@ var G = (function () {
   $('vista').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('num')){e.preventDefault();e.target.blur()}});
   $('vista').addEventListener('click',function(e){if(!S.editando)return;var b=e.target.closest('button');if(!b)return;e.preventDefault();var d=b.dataset;
     if(b.classList.contains('cgb'))return abrirOpciones(b);
-    if(b.classList.contains('cgopt'))return cambio(function(){if(d.ck.indexOf('u:')===0){var g=grafU(d.ck);if(g)g.tipo=d.t}else if(d.t==='orig')delete S.inf.tipos[d.ck];else S.inf.tipos[d.ck]=d.t});
+    if(b.classList.contains('cgopt'))return cambio(function(){if(d.ck.indexOf('k:')===0){S.inf.tiposCar[d.ck.slice(2).split('|')[0]]=d.t}else if(d.ck.indexOf('u:')===0){var g=grafU(d.ck);if(g)g.tipo=d.t}else if(d.t==='orig')delete S.inf.tipos[d.ck];else S.inf.tipos[d.ck]=d.t});
     if(b.parentNode&&b.parentNode.id==='qBtn'){var sig=b.parentNode.dataset.sig;if(!sig)return;
       if(d.q==='del')return cambio(function(){if(sig.indexOf('g:u:')===0){var id=sig.slice(4);S.inf.graf=S.inf.graf.filter(function(g){return g.id!==id})}else if(sig.indexOf('sep:')===0){var L=S.docAct==='car'?'insCar':'ins';S.inf[L]=S.inf[L].filter(function(s){return 'sep:'+s.id!==sig})}else (S.docAct==='car'?S.inf.delCar:S.inf.del).push(sig)});
       return cambio(function(){(S.docAct==='car'?S.inf.insCar:S.inf.ins).push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),after:sig,t:d.q})})}
@@ -1058,6 +1078,7 @@ var G = (function () {
   function vistaAus(){var v=$('vista');v.innerHTML=listaAusHTML();var w=v.clientWidth-32,e2=Math.min(1,w/794);v.querySelectorAll('.pg').forEach(function(p){p.style.transform='scale('+e2+')';p.style.marginBottom=(16-(1-e2)*1123)+'px'});v.scrollIntoView({behavior:'smooth'})}
   $('aVer').onclick=vistaAus;
   $('aEd').onchange=function(){this.dataset.tocado=1;llenarCarreras()};
+  $('aGraf').onchange=function(){if(S.editando&&S.docAct==='car')editarPintar()};
   $('aEdit').onclick=function(){if(S.editando)return;S.docAct='car';editar();$('eBar').scrollIntoView({behavior:'smooth',block:'nearest'})};
   $('aPdf').onclick=function(){var s=$('aCar').value;imprimir(listaAusHTML(),'Asistencia'+(s?' - '+s:' por carrera'))};
   window.addEventListener('resize',function(){if($('v-inf').classList.contains('hidden'))return;if(S.editando)escalar();else vista()});
